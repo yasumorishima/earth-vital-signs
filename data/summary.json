@@ -1,11 +1,11 @@
 {
   "sea_ice_extent_daily": {
-    "rows": 47742,
-    "last_date": "2026-11-27"
+    "rows": 47745,
+    "last_date": "2026-11-28"
   },
   "co2_daily_mauna_loa": {
-    "rows": 16041,
-    "last_date": "2026-11-27"
+    "rows": 16042,
+    "last_date": "2026-11-28"
   },
   "greenhouse_gases_monthly": {
     "rows": 2572,
@@ -16,16 +16,16 @@
     "last_date": "2026-11-27"
   },
   "air_temperature_daily": {
-    "rows": 31742,
-    "last_date": "2026-11-26"
+    "rows": 31743,
+    "last_date": "2026-11-27"
   },
   "enso_monthly": {
     "rows": 921,
     "last_date": "2026-09-01"
   },
   "atmosphere_indices_daily": {
-    "rows": 28089,
-    "last_date": "2026-11-26"
+    "rows": 28090,
+    "last_date": "2026-11-27"
   },
   "climate_drivers_monthly": {
     "rows": 2074,
