@@ -19,6 +19,8 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 - 通信エラーのやり直しは 30 秒・1・2・4・5 分(計約 12 分)。HTTP 429/5xx は従来どおり。
 - ノートブックの再実行(`kaggle kernels push`)は1本につき最大3回、1分・2分空けてやり直す。
 
+- 依存パッケージの脆弱性: `.github/dependabot.yml` はセキュリティ更新だけ(通常の版上げは上限 0 で止めている)。Dependabot の PR は `dependabot-automerge.yml` が requirements の導入とネット不要テストを通してから squash マージする(2026-12-01)。
+
 ## ハマりどころ
 - kaggle CLI は 2.2.4 に固定。新しい版が出ると「Warning: outdated kaggle version」を stdout の JSON より前に出すので、`kaggle ... --format json` の出力は必ず `grep '^{'` してから jq に渡す。`import kaggle` は import 時に認証する。
 - kaggle 2.2.4 は `six` を import するのに依存に書いていない。python-dateutil 4.0.0 で `six` が入らなくなり、run #101 が `No module named 'six'` で失敗した。そのため `pip install kaggle==2.2.4 six` としている。
