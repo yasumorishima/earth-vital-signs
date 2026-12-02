@@ -61,6 +61,59 @@ def record_holders(df, col, highest=True, k=2):
 """)
 
 md("""
+### This year's sea ice, day by day
+
+Arctic (left) and Antarctic (right) sea ice extent. Each grey line is one complete year since 1979; the red line is this year, drawn one week at a time. The counter gives this year's rank on that date among all years (1 = lowest on record for the date), from the dataset's `rank_lowest_for_day`.
+""")
+
+code("""
+import base64
+import numpy as np
+from matplotlib.animation import FuncAnimation, PillowWriter
+from IPython.display import HTML, display
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 4.8))
+fig.subplots_adjust(left=0.07, right=0.98, top=0.84, bottom=0.1, wspace=0.18)  # fixed frame
+cur, rank_txt = {}, {}
+for ax, hemi, name in zip(axes, ["north", "south"], ["Arctic", "Antarctic"]):
+    h = ice[(ice.hemisphere == hemi) & (ice.date.dt.year >= 1979)].dropna(subset=["extent_mkm2"]).copy()
+    h["doy"] = h.date.dt.dayofyear
+    for y, g in h[h.date.dt.year < Y].groupby(h.date.dt.year):
+        ax.plot(g.doy, g.extent_mkm2, color=GREY, lw=0.6, alpha=0.7)
+    cur[hemi] = h[h.date.dt.year == Y].set_index("doy")
+    (cur[hemi + "_line"],) = ax.plot([], [], color=RED, lw=2.8, label=str(Y))
+    rank_txt[hemi] = ax.text(0.03, 0.06, "", transform=ax.transAxes, fontsize=12, color=RED, fontweight="bold")
+    ax.set_xlim(1, 366)
+    ax.set_xticks([1, 91, 182, 274], ["Jan", "Apr", "Jul", "Oct"])
+    ax.set_title(name)
+    ax.set_ylabel("extent (million km2)")
+axes[0].legend(loc="upper right", frameon=False)
+stamp = fig.text(0.5, 0.93, "", ha="center", fontsize=16, fontweight="bold")
+last = int(max(cur["north"].index.max(), cur["south"].index.max()))
+steps = list(range(7, last + 1, 7)) + [last]
+
+
+def frame(d):
+    for hemi in ["north", "south"]:
+        c = cur[hemi][cur[hemi].index <= d]
+        cur[hemi + "_line"].set_data(c.index, c.extent_mkm2)
+        if len(c) and not np.isnan(c.rank_lowest_for_day.iloc[-1]):
+            n_years = ice[(ice.hemisphere == hemi) & (ice.date.dt.dayofyear == c.index[-1])
+                          & (ice.date.dt.year <= Y) & (ice.date.dt.year >= 1979)].extent_mkm2.notna().sum()
+            rank_txt[hemi].set_text(f"rank {int(c.rank_lowest_for_day.iloc[-1])} lowest of {n_years}")
+    stamp.set_text(f"{Y}: " + (pd.Timestamp(Y, 1, 1) + pd.Timedelta(days=d - 1)).strftime("%d %b"))
+    return []
+
+
+anim = FuncAnimation(fig, frame, frames=steps + [steps[-1]] * 8, blit=False)
+anim.save("sea_ice_year.gif", writer=PillowWriter(fps=8), dpi=80)
+plt.close(fig)
+b = base64.b64encode(Path("sea_ice_year.gif").read_bytes()).decode()
+display(HTML(f'<img src="data:image/gif;base64,{b}">'))
+print(f"sea_ice_year.gif: {Path('sea_ice_year.gif').stat().st_size / 1e6:.2f} MB, {len(steps) + 8} frames at 8 fps")
+""")
+
+md("""
 ## 1. Today's scoreboard
 
 Each row is the latest day of one series. `rank` is the position of that value among all years on the same calendar day (1 = most extreme), `of` is how many years have that day, and `anomaly` is the difference from the 1991-2020 normal for the date.

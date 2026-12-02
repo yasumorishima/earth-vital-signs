@@ -17,7 +17,7 @@ def code(s):
 md("""
 # Earth Vital Signs: a first look
 
-Six charts from the daily-updated **Earth Vital Signs** dataset: Arctic sea ice by year, the Mauna Loa CO2 curve, ocean and air temperature against their 1991-2020 normals, El Niño day by day, and how the indicators move together month by month.
+An animated temperature spiral and six charts from the daily-updated **Earth Vital Signs** dataset: Arctic sea ice by year, the Mauna Loa CO2 curve, ocean and air temperature against their 1991-2020 normals, El Niño day by day, and how the indicators move together month by month.
 
 Every file is rebuilt each day from NOAA and NSIDC; the build code and checks are at https://github.com/yasumorishima/earth-vital-signs
 """)
@@ -44,6 +44,66 @@ plt.rcParams.update({"axes.titlesize": 16, "axes.labelsize": 14, "xtick.labelsiz
                      "ytick.labelsize": 12, "legend.fontsize": 12,
                      "axes.spines.top": False, "axes.spines.right": False})
 GREY, RED, BLUE = "#c8c8c8", "#d62728", "#1f77b4"
+""")
+
+md("""
+## The temperature spiral
+
+Monthly global air temperature (ERA5) above the 1850-1900 pre-industrial level, from `global_2t_anom_preindustrial` in `air_temperature_daily.csv`, wound around a clock of months: one turn per year, from 1940 to the latest complete month. Only months with at least 90% of their days are used. The circles mark 0, 1.5 and 2.0 C. A single month above 1.5 C is not a breach of the Paris Agreement, which refers to warming averaged over about 20 years.
+""")
+
+code("""
+import base64
+import numpy as np
+from matplotlib.animation import FuncAnimation, PillowWriter
+from matplotlib import cm
+from IPython.display import HTML, display
+
+d = air.set_index("date").global_2t_anom_preindustrial
+g = d.groupby(d.index.to_period("M"))
+mon = g.mean().where(g.count() >= 0.9 * g.mean().index.days_in_month).dropna()
+OFFSET = 1.0  # radius = anomaly + OFFSET, so negative months stay inside the 0 C circle
+theta = 2 * np.pi * (mon.index.month - 1) / 12
+rad = mon.values + OFFSET
+years = sorted(set(mon.index.year))
+
+fig = plt.figure(figsize=(5.6, 6.0))
+ax = fig.add_axes([0.1, 0.08, 0.8, 0.78], projection="polar")
+ax.set_theta_zero_location("N"); ax.set_theta_direction(-1)
+ax.set_xticks(2 * np.pi * np.arange(12) / 12, ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                               "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])
+ax.set_yticks([]); ax.set_ylim(0, max(rad.max(), 2.0 + OFFSET) + 0.15)
+ax.spines["polar"].set_visible(False)
+circle = np.linspace(0, 2 * np.pi, 200)
+for level, col in [(0.0, "#888888"), (1.5, "#ff7f0e"), (2.0, RED)]:
+    ax.plot(circle, np.full_like(circle, level + OFFSET), color=col, lw=1.4, ls="--" if level else "-", zorder=5)
+    ax.text(np.deg2rad(8), level + OFFSET, f"{level:+.1f} C", color=col, fontsize=10, ha="left", zorder=6,
+            fontweight="bold", bbox=dict(facecolor="white", edgecolor="none", pad=1, alpha=0.85))
+colors = cm.viridis(np.linspace(0, 1, len(years)))
+lines = {}
+for k, y in enumerate(years):
+    m = (mon.index.year == y) | ((mon.index.year == y - 1) & (mon.index.month == 12))  # join to last December
+    (lines[y],) = ax.plot(theta[m], rad[m], color=colors[k], lw=1.4)
+    lines[y].set_visible(False)
+fig.text(0.5, 0.95, "Global temperature above 1850-1900, month by month", ha="center", fontsize=13)
+stamp = fig.text(0.5, 0.45, "", ha="center", va="center", fontsize=22, fontweight="bold", color="#333333")
+
+
+def frame(i):
+    for y in years[: i + 1]:
+        lines[y].set_visible(True)
+    stamp.set_text(str(years[i]))
+    return []
+
+
+frames = list(range(len(years))) + [len(years) - 1] * 6
+anim = FuncAnimation(fig, frame, frames=frames, blit=False)
+anim.save("temperature_spiral.gif", writer=PillowWriter(fps=8), dpi=64)
+plt.close(fig)
+b = base64.b64encode(Path("temperature_spiral.gif").read_bytes()).decode()
+display(HTML(f'<img src="data:image/gif;base64,{b}">'))
+print(f"{mon.index[0]} to {mon.index[-1]}, {len(mon)} months; warmest month {mon.idxmax()} at {mon.max():+.2f} C; "
+      f"temperature_spiral.gif {Path('temperature_spiral.gif').stat().st_size / 1e6:.2f} MB")
 """)
 
 md("""
