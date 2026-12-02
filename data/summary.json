@@ -1,7 +1,7 @@
 {
   "sea_ice_extent_daily": {
-    "rows": 47748,
-    "last_date": "2026-11-29"
+    "rows": 47751,
+    "last_date": "2026-11-30"
   },
   "co2_daily_mauna_loa": {
     "rows": 16043,
@@ -24,8 +24,8 @@
     "last_date": "2026-09-01"
   },
   "atmosphere_indices_daily": {
-    "rows": 28091,
-    "last_date": "2026-11-28"
+    "rows": 28092,
+    "last_date": "2026-11-29"
   },
   "climate_drivers_monthly": {
     "rows": 2074,
