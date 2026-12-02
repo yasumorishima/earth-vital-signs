@@ -8,7 +8,7 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 - `scripts/kaggle_published.py`: Kaggle 最新版の版メモ `(commit <sha>)` とリポジトリを比べ、`behind=true|false` を出す。
 - `scripts/make_charts.py`: README の図(race.gif、気温・海氷・海面水温・CO2 の PNG)を描く。ワークフローの最後のステップが `charts` ブランチに1コミットで force push し、README は raw.githubusercontent.com の `charts/` を参照する(main の履歴に画像をためないため)。
 - テスト(ネット不要、CI でも実行): `python scripts/test_get.py`、`python scripts/test_derived.py`。
-- `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。Kaggle 上のノートブックは 4 本(a first look、today's records、hottest year、El Nino)で、データ公開のたびに再実行されるのは後ろの 3 本。`mutants_derived.py` はゲートの効き目検査(要ネット)。
+- `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。Kaggle 上のノートブックは 4 本(a first look、today's records、hottest year、El Nino)で、4 本ともデータ公開のたびに再実行される(a first look は 2026-12-02 に追加。`notebooks/` 直下の kernel-metadata.json がそれ)。`mutants_derived.py` はゲートの効き目検査(要ネット)。
 
 ## ワークフロー `.github/workflows/update.yml`
 - 定期実行は 06:17 / 13:47 / 21:23 UTC の1日3回。GitHub 側で数時間遅れることがよくある。
@@ -17,7 +17,7 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 - checkout の `fetch-depth: 50` は、`git log -- data/` が最終データコミットを見つけるために必要。
 - `build.py` が終了 75 のときは、ソースに届かなかったことを表す(通信エラー、5xx/408/429、ダウンロード停滞)。定期実行で `data/` の更新から 48 時間未満なら、警告だけ出して成功扱いにし、コミットと Kaggle を飛ばす。手動実行や 48 時間以上経っている場合は失敗にする。
 - 通信エラーのやり直しは 30 秒・1・2・4・5 分(計約 12 分)。HTTP 429/5xx は従来どおり。
-- ノートブックの再実行(`kaggle kernels push`)は1本につき最大3回、1分・2分空けてやり直す。
+- ノートブックの再実行(`kaggle kernels push`)は1本につき最大3回、1分・2分空けてやり直す。3回とも「Maximum batch CPU session count」(同じアカウントのほかのノートブックが CPU の同時実行枠 5 を使い切っている)なら、警告を出してその1本を飛ばす(データは公開済みで、次の版で再実行される)。それ以外の拒否は失敗にする(2026-12-02、santa26 の 5 本が枠を占めていて気づいた)。
 
 - 依存パッケージの脆弱性: `.github/dependabot.yml` はセキュリティ更新だけ(通常の版上げは上限 0 で止めている)。Dependabot の PR は `dependabot-automerge.yml` が requirements の導入とネット不要テストを通してから squash マージする(2026-12-01)。
 
@@ -112,3 +112,8 @@ Anthropic「Building strong safety evaluations」(2026-11-13)の教訓を、こ�
 - 中身:1. いまの El Nino の強さ(ONI で 1950 年以降、日別 Niño 3.4 の 30 日平均で 1981 年以降の順位)、2. 月別の世界気温を ONI(L か月遅れ、0〜6 で最良を選ぶ)・CO2 の対数強制力・TSI で回帰し、El Nino と太陽を除いた気温を示す、3. 各 El Nino の寄与と 2023-24 の跳ねの分解、4. 公表済み ONI で決まる数か月先の El Nino 分と、OISST 推定・過去の強い事例の減衰をなぞる筋書き。不確かさは 24 か月ブロックのブートストラップ。
 - 2026-12-02 時点の結果:ONI は ASO 2026 で +2.51(1950 年以降 25 事例中 2 位、1 位は 2015-16 の +2.59)、日別 Niño 3.4 の 30 日平均は +3.33(1981 年以降 14 事例中 1 位)。最良の遅れは 3 か月、R2 0.90、ONI 1℃あたり +0.10℃(5-95%:0.08〜0.12)。2022 年から 2023/7〜2024/6 への +0.46℃ のうち El Nino が +0.21、説明できない残りが +0.17(12 か月平均の残差の sd は 0.08)。
 - 確かめたこと:ONI(ERSST v6)と OISST の 3 か月平均の差は、ふだん sd 0.12 なのに、2026-09 は -0.41 まで開いた。どちらの物差しかで順位が変わるので、ノートブックは両方を出す。2026 年 11 月の気温は、モデルより +0.37℃(残差 sd の 2.8 倍)高かった。そこで取得の不具合を先に疑い、日別値を確かめた。30 日すべてそろい、30 日以外は final で、値の動きも滑らかだった。日別の偏差は 2023-11-17 の 1.155 を連日上回っていて、不具合ではなかった。
+
+### 2026-12-02 残り 2 本のノートブックにもアニメを足した
+- today's records:冒頭に、今年の北極・南極の海氷面積を週ごとに描き、その日の順位(`rank_lowest_for_day`)を出すアニメ(約 0.5 MB)。
+- a first look:冒頭に、1940 年以降の月別世界気温(1850-1900 基準、日の 90% 以上ある月だけ)を 1 年 1 周で巻く温度スパイラル(約 2.4 MB、dpi 64)。2026-11 は +2.05℃ で最も高い月(+0.88℃ の段差ではなく C3S の日別オフセットで直した値)。
+- a first look もワークフローの再実行ループに入れた(アニメが古くならないように)。4 本とも、手元と Kaggle の両方で最後まで動くのを確かめた。

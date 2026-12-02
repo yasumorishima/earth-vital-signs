@@ -132,7 +132,7 @@ jobs:
           # the CLI can print a rejected upload and still exit 0
           if grep -qiE "error|unsuccessful" kaggle.log; then exit 1; fi
 
-      # The records, year-to-date and El Niño notebooks read the latest dataset version, so they are re-run once
+      # All four notebooks (`notebooks/` itself holds the starter) read the latest dataset version, so they are re-run once
       # that version has finished processing; otherwise they would show the previous day.
       - name: Re-run the notebooks on Kaggle
         if: inputs.publish || steps.kaggle.outputs.behind == 'true'
@@ -153,11 +153,19 @@ jobs:
           set -o pipefail
           # Kaggle sometimes rejects a push with a passing error ("The operation was canceled.", run #125),
           # so each push is tried up to 3 times, 1 and then 2 minutes apart.
-          for nb in notebooks/todays-records notebooks/hottest-year notebooks/el-nino; do
+          # When the account's other notebooks hold every CPU slot ("Maximum batch CPU session count"), the
+          # data is already published, so that notebook is skipped with a warning; it is re-run with the
+          # next data version. Any other rejection still fails the job.
+          for nb in notebooks notebooks/todays-records notebooks/hottest-year notebooks/el-nino; do
             for try in 1 2 3; do
               # success = exit 0 and no error text (the CLI can print a rejection and still exit 0)
               if kaggle kernels push -p "$nb" 2>&1 | tee kernel.log && ! grep -qiE "error|unsuccessful" kernel.log; then break; fi
-              if [ "$try" = 3 ]; then exit 1; fi
+              if [ "$try" = 3 ]; then
+                if grep -qi "Maximum batch CPU session count" kernel.log; then
+                  echo "::warning::$nb not re-run: every Kaggle CPU slot is in use by other notebooks"; break
+                fi
+                exit 1
+              fi
               sleep $((try * 60))
             done
           done
