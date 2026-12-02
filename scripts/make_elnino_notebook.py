@@ -89,7 +89,78 @@ for _, r in eps[eps.start >= "1981-09-01"].iterrows():
 oisst_peaks = pd.DataFrame(oisst_peaks, columns=["label", "peak_30d_nino34", "on", "ongoing"]).sort_values(
     "peak_30d_nino34", ascending=False).reset_index(drop=True)
 oisst_peaks.index = oisst_peaks.index + 1
+""")
 
+md("""
+### The race, week by week
+
+The five strongest El Niños since 1981 by the daily Niño 3.4 30-day mean, replayed one week at a time from January of the onset year to the following June. The running event is the red line; it stops at the latest day in the dataset. The labels at the line ends give each event's value on that date.
+""")
+
+code("""
+import base64
+from matplotlib.animation import FuncAnimation, PillowWriter
+from IPython.display import HTML, display
+
+race = {}
+for d in oisst_peaks.on.head(5):
+    y = d.year if d.month >= 7 else d.year - 1
+    w = n34[f"{y}-01-01": f"{y + 1}-06-30"]
+    race[y] = pd.Series(w.values, index=(w.index - pd.Timestamp(f"{y}-01-01")).days)
+cur_year = max(race)
+cur_running = bool(oisst_peaks.ongoing.head(5).any())
+span = max(s.index.max() for s in race.values())
+palette = [GREY, "#9467bd", "#2ca02c", ORANGE, BLUE]
+
+fig, ax = plt.subplots(figsize=(9, 5.2))
+fig.subplots_adjust(left=0.1, right=0.86, top=0.88, bottom=0.1)  # fixed frame: nothing moves between frames
+ax.set_xlim(0, span); ax.set_ylim(min(s.min() for s in race.values()) - 0.2, max(s.max() for s in race.values()) + 0.4)
+ticks = pd.date_range("2001-01-01", "2002-06-01", freq="2MS")
+ax.set_xticks((ticks - pd.Timestamp("2001-01-01")).days, [t.strftime("%b") for t in ticks])
+ax.axhline(0.5, color=BLACK, lw=0.8, ls=":")
+ax.set_ylabel("Niño 3.4 anomaly, 30-day mean (C)")
+ax.set_title("The strongest El Niños since 1981, week by week")
+lines, tags = {}, {}
+for k, (y, s) in enumerate(sorted(race.items())):
+    now_line = cur_running and y == cur_year
+    col = RED if now_line else palette[k % len(palette)]
+    (lines[y],) = ax.plot([], [], color=col, lw=3.2 if now_line else 1.8)
+    tags[y] = ax.text(0, 0, "", color=col, fontsize=11, fontweight="bold" if now_line else "normal",
+                      va="center", clip_on=False)
+stamp = ax.text(0.03, 0.92, "", transform=ax.transAxes, fontsize=18, fontweight="bold", color=BLACK)
+steps = list(range(14, int(span) + 1, 7)) + [int(span)]
+
+
+GAP = 0.06 * (ax.get_ylim()[1] - ax.get_ylim()[0])  # labels at least this far apart vertically
+
+
+def frame(d):
+    ends = []
+    for y, s in race.items():
+        part = s[s.index <= d]
+        lines[y].set_data(part.index, part.values)
+        if len(part):
+            ends.append([part.values[-1], y, part.index[-1]])
+            tags[y].set_text(f"{y}-{str(y + 1)[2:]} {part.values[-1]:+.1f}")
+    ends.sort()
+    for i in range(1, len(ends)):  # push overlapping labels upwards
+        ends[i][0] = max(ends[i][0], ends[i - 1][0] + GAP)
+    for v, y, x in ends:
+        tags[y].set_position((x + 4, v))
+    stamp.set_text(min(pd.Timestamp("2001-01-01") + pd.Timedelta(days=d), pd.Timestamp("2001-06-30")).strftime("%d %b")
+                   if d > 300 else (pd.Timestamp("2001-01-01") + pd.Timedelta(days=d)).strftime("%d %b"))
+    return list(lines.values()) + list(tags.values()) + [stamp]
+
+
+anim = FuncAnimation(fig, frame, frames=steps + [steps[-1]] * 8, blit=False)
+anim.save("el_nino_race.gif", writer=PillowWriter(fps=8), dpi=80)
+plt.close(fig)
+b = base64.b64encode(Path("el_nino_race.gif").read_bytes()).decode()
+display(HTML(f'<img src="data:image/gif;base64,{b}">'))
+print(f"el_nino_race.gif: {Path('el_nino_race.gif').stat().st_size / 1e6:.2f} MB, {len(steps) + 8} frames at 8 fps")
+""")
+
+code("""
 show = eps.head(10)[["label", "peak_season", "peak_oni", "peak_roni", "ongoing"]]
 print("El Niño episodes by peak ONI (1950 onwards):")
 print(show.to_string(float_format=lambda v: f"{v:+.2f}"))
