@@ -2,6 +2,17 @@
 
 The planet's headline climate indicators as tidy CSV, rebuilt every day by GitHub Actions from the original NOAA, NSIDC and Copernicus files.
 
+**On Kaggle:** the dataset [**Earth Vital Signs - Daily Climate Indicators**](https://www.kaggle.com/datasets/yasunorim/earth-vital-signs-daily) gets a new version each day the data changes, and these notebooks run on it:
+
+| Notebook | What it shows | Source |
+|---|---|---|
+| [El Nino 2026: how strong, and how much warmer?](https://www.kaggle.com/code/yasunorim/el-nino-2026-how-strong-and-how-much-warmer) | The running El Niño ranked against every event since 1950, global temperature with El Niño removed, and the El Niño warming expected in the coming months | [el-nino.ipynb](notebooks/el-nino/el-nino.ipynb) |
+| [Will this year be the warmest?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-will-this-year-be-the-warmest) | The year-to-date race against the record year, the pace the rest of the year would need, days above 1.5 C | [hottest-year.ipynb](notebooks/hottest-year/hottest-year.ipynb) |
+| [Is today a climate record?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-is-today-a-climate-record) | The latest day of each series ranked against the same date in every earlier year | [todays-records.ipynb](notebooks/todays-records/todays-records.ipynb) |
+| [A first look](https://www.kaggle.com/code/yasunorim/earth-vital-signs-a-first-look) | A tour of every file | [starter](notebooks/earth-vital-signs-starter.ipynb) |
+
+The first three are re-run after every daily version, so their numbers are always current.
+
 <p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/race.gif" alt="This year's year-to-date global temperature against the warmest year, week by week" width="640"></p>
 
 <p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/air_temperature.png" alt="Daily global air temperature above 1850-1900 for every year since 1940, this year in red" width="100%"></p>
@@ -20,7 +31,7 @@ The charts are redrawn from the CSVs below after every update; more are in [Char
 | [`data/climate_drivers_monthly.csv`](data/climate_drivers_monthly.csv) | Greenhouse gas effective radiative forcing (CO2, CH4, N2O; NOAA AGGI expressions), total solar irradiance (NOAA CDR), PDO (NOAA NCEI) | 1854-01 |
 | [`data/climate_monthly_panel.csv`](data/climate_monthly_panel.csv) | Everything above as monthly columns, one row per month | 1950-01 |
 
-Column-by-column descriptions are in [`kaggle/settings.json`](kaggle/settings.json) (generated with the Kaggle metadata by `scripts/make_kaggle_meta.py`, which fails if a description and the data disagree). The latest dates are in [`data/summary.json`](data/summary.json). A starter notebook is in [`notebooks/`](notebooks/earth-vital-signs-starter.ipynb). The same files are published on Kaggle as [**Earth Vital Signs - Daily Climate Indicators**](https://www.kaggle.com/datasets/yasunorim/earth-vital-signs-daily), with a new version each day the data changes, and the starter notebook runs there as [Earth Vital Signs: a first look](https://www.kaggle.com/code/yasunorim/earth-vital-signs-a-first-look). A second notebook, [Is today a climate record?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-is-today-a-climate-record) ([source](notebooks/todays-records/todays-records.ipynb)), ranks the latest day of each series against the same date in every earlier year and is re-run on Kaggle after each daily version. A third, [Will this year be the warmest?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-will-this-year-be-the-warmest) ([source](notebooks/hottest-year/hottest-year.ipynb)), follows the year-to-date race against the record year with an animation, the pace the rest of the year would need, the days above 1.5 C and the El Nino lag; it is re-run the same way. A fourth, [El Nino 2026: how strong, and how much warmer?](https://www.kaggle.com/code/yasunorim/el-nino-2026-how-strong-and-how-much-warmer) ([source](notebooks/el-nino/el-nino.ipynb)), ranks the running El Niño against every event since 1950 (ONI) and 1981 (daily Niño 3.4), fits global temperature on lagged ENSO, CO2 and the Sun, shows the temperature with El Niño removed and the El Niño contribution expected in the coming months; it is re-run the same way.
+Column-by-column descriptions are in [`kaggle/settings.json`](kaggle/settings.json) (generated with the Kaggle metadata by `scripts/make_kaggle_meta.py`, which fails if a description and the data disagree). The latest dates are in [`data/summary.json`](data/summary.json). The Kaggle dataset and notebooks are listed [at the top](#earth-vital-signs).
 
 ## Charts
 
