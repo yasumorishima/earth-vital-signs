@@ -1,0 +1,23 @@
+{
+  "id": "yasunorim/el-nino-2026-how-strong-and-how-much-warmer",
+  "title": "El Nino 2026: how strong, and how much warmer?",
+  "code_file": "el-nino.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": false,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "dataset_sources": [
+    "yasunorim/earth-vital-signs-daily"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": [],
+  "keywords": [
+    "earth and nature",
+    "environment",
+    "time series analysis",
+    "data visualization"
+  ]
+}
