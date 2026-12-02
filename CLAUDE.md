@@ -8,7 +8,7 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 - `scripts/kaggle_published.py`: Kaggle 最新版の版メモ `(commit <sha>)` とリポジトリを比べ、`behind=true|false` を出す。
 - `scripts/make_charts.py`: README の図(race.gif、気温・海氷・海面水温・CO2 の PNG)を描く。ワークフローの最後のステップが `charts` ブランチに1コミットで force push し、README は raw.githubusercontent.com の `charts/` を参照する(main の履歴に画像をためないため)。
 - テスト(ネット不要、CI でも実行): `python scripts/test_get.py`、`python scripts/test_derived.py`。
-- `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。`mutants_derived.py` はゲートの効き目検査(要ネット)。
+- `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。Kaggle 上のノートブックは 4 本(a first look、today's records、hottest year、El Nino)で、データ公開のたびに再実行されるのは後ろの 3 本。`mutants_derived.py` はゲートの効き目検査(要ネット)。
 
 ## ワークフロー `.github/workflows/update.yml`
 - 定期実行は 06:17 / 13:47 / 21:23 UTC の1日3回。GitHub 側で数時間遅れることがよくある。
@@ -26,6 +26,8 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 - kaggle 2.2.4 は `six` を import するのに依存に書いていない。python-dateutil 4.0.0 で `six` が入らなくなり、run #101 が `No module named 'six'` で失敗した。そのため `pip install kaggle==2.2.4 six` としている。
 - Kaggle の版一覧は `curl -sS https://www.kaggle.com/api/v1/datasets/view/yasunorim/earth-vital-signs-daily` で確認できる(Claude Code のクラウド環境ではプロキシが認証を付ける)。
 - Claude の GitHub 連携には Actions の権限がない。そのためワークフローの手動実行(workflow_dispatch)はできず 403 になる。ログの閲覧、PR の作成・マージはできる。
+- Claude Code のクラウド環境で kaggle CLI を使うと、2.2.4 は api.kaggle.com に送るので、プロキシが認証を付けず 401 になる。`kagglesdk.kaggle_http_client.KaggleHttpClient._get_request_url` を `https://www.kaggle.com/api/v1/{service}/{request}` に差し替えてから `kaggle.cli.main()` を呼ぶと通る(資格情報はダミーの `~/.kaggle/kaggle.json`)。
+- ノートブックの題に「ñ」などの非 ASCII を入れると、Kaggle の URL が `el-ni-o-...` のように崩れる。題は ASCII にする(本文は自由)。
 - 作業ブランチの force push は自動モードで拒否される。マージ済みのブランチを再利用するときは、main から作り直して旧リモートブランチを通常の merge で取り込む(衝突は自分の側を採用)。
 
 ## 作業ルール
@@ -102,3 +104,10 @@ Anthropic「Building strong safety evaluations」(2026-11-13)の教訓を、こ�
 - Python のまま縮める案(スライス版で 1 run あたり約 7 秒短縮、出力はビット一致)は試算に留め、build.py は変えていない。入れるときは、`region_means` の出力を今の版とビット一致で比べるテストと一緒に入れる。
 - 過去分の再計算(`--sst-backfill-from 1981`、45 年分)では、地域平均が今の版で約 9 分かかる見込みで、スライス版にすれば約 3.5 分。手動で、まれにしか行わない作業なので、これも急がない。
 - 試作の Rust と計測用のスクリプトはリポジトリに入れていない(Rust を入れないため)。
+
+### 2026-12-02 ノートブック「El Nino 2026: how strong, and how much warmer?」を足した
+ダウンロード数のわりに votes が付かないので、列を増やすより、人が来る入口(ノートブック)を足すことにした。データセットはすでに usability 1.0。
+- 生成は `scripts/make_elnino_notebook.py`、成果物は `notebooks/el-nino/`。データ公開のたびに再実行する(ワークフローのループに追加)。
+- 中身:1. いまの El Nino の強さ(ONI で 1950 年以降、日別 Niño 3.4 の 30 日平均で 1981 年以降の順位)、2. 月別の世界気温を ONI(L か月遅れ、0〜6 で最良を選ぶ)・CO2 の対数強制力・TSI で回帰し、El Nino と太陽を除いた気温を示す、3. 各 El Nino の寄与と 2023-24 の跳ねの分解、4. 公表済み ONI で決まる数か月先の El Nino 分と、OISST 推定・過去の強い事例の減衰をなぞる筋書き。不確かさは 24 か月ブロックのブートストラップ。
+- 2026-12-02 時点の結果:ONI は ASO 2026 で +2.51(1950 年以降 25 事例中 2 位、1 位は 2015-16 の +2.59)、日別 Niño 3.4 の 30 日平均は +3.33(1981 年以降 14 事例中 1 位)。最良の遅れは 3 か月、R2 0.90、ONI 1℃あたり +0.10℃(5-95%:0.08〜0.12)。2022 年から 2023/7〜2024/6 への +0.46℃ のうち El Nino が +0.21、説明できない残りが +0.17(12 か月平均の残差の sd は 0.08)。
+- 確かめたこと:ONI(ERSST v6)と OISST の 3 か月平均の差は、ふだん sd 0.12 なのに、2026-09 は -0.41 まで開いた。どちらの物差しかで順位が変わるので、ノートブックは両方を出す。2026 年 11 月の気温は、モデルより +0.37℃(残差 sd の 2.8 倍)高かった。そこで取得の不具合を先に疑い、日別値を確かめた。30 日すべてそろい、30 日以外は final で、値の動きも滑らかだった。日別の偏差は 2023-11-17 の 1.155 を連日上回っていて、不具合ではなかった。
