@@ -112,7 +112,8 @@ jobs:
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
         run: |
           pip install kaggle==2.2.4 six  # kaggle imports six without declaring it; python-dateutil 4 no longer pulls it in
-          python scripts/kaggle_published.py yasunorim/earth-vital-signs-daily "$(git log -1 --format=%h -- data/ kaggle/dataset-metadata.json kaggle/settings.json)"
+          refs=$(for nb in notebooks notebooks/todays-records notebooks/hottest-year notebooks/el-nino; do jq -r .id "$nb/kernel-metadata.json"; done)
+          python scripts/kaggle_published.py yasunorim/earth-vital-signs-daily "$(git log -1 --format=%h -- data/ kaggle/dataset-metadata.json kaggle/settings.json)" $refs
 
       - name: Publish Kaggle version
         if: inputs.publish || steps.kaggle.outputs.behind == 'true'
@@ -134,14 +135,20 @@ jobs:
 
       # All four notebooks (`notebooks/` itself holds the starter) read the latest dataset version, so they are re-run once
       # that version has finished processing; otherwise they would show the previous day.
+      # A notebook skipped earlier because every CPU slot was taken is still older than the latest version
+      # (steps.kaggle.outputs.stale), so a later scheduled run re-runs just that one when a slot is free.
       - name: Re-run the notebooks on Kaggle
-        if: inputs.publish || steps.kaggle.outputs.behind == 'true'
+        if: inputs.publish || steps.kaggle.outputs.behind == 'true' || steps.kaggle.outputs.stale != ''
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          PUBLISHED: ${{ inputs.publish || steps.kaggle.outputs.behind == 'true' }}
+          STALE: ${{ steps.kaggle.outputs.stale }}
         run: |
           # `status` reports the current version: wait until it is newer than before the upload and ready
+          # (nothing to wait for when this run did not upload)
           for i in $(seq 1 40); do
+            [ "$PUBLISHED" = true ] || break
             # only the JSON line: the CLI can print a warning line before it (see the publish step)
             js=$(kaggle datasets status --format 'json(status,current_version_number)' yasunorim/earth-vital-signs-daily 2>/dev/null | grep '^{' || true)
             echo "status: $js (before upload: version $KAGGLE_PREV_VERSION)"
@@ -157,9 +164,12 @@ jobs:
           # - the notebooks run one at a time (the next is pushed only after the previous one has finished),
           #   so this job never holds more than one of the account's 5 CPU slots;
           # - when other notebooks hold every slot ("Maximum batch CPU session count"), the data is already
-          #   published, so that notebook is skipped with a warning and re-run with the next data version.
+          #   published, so that notebook is skipped with a warning and re-run by a later scheduled run.
           # Any other rejection still fails the job.
           for nb in notebooks notebooks/todays-records notebooks/hottest-year notebooks/el-nino; do
+            ref=$(jq -r .id "$nb/kernel-metadata.json")
+            # without a new upload, only the notebooks that have not run on the latest version
+            if [ "$PUBLISHED" != true ] && ! printf '%s\n' $STALE | grep -qx "$ref"; then echo "$ref already ran on the latest version"; continue; fi
             pushed=no
             for try in 1 2 3; do
               # success = exit 0 and no error text (the CLI can print a rejection and still exit 0)
@@ -173,7 +183,6 @@ jobs:
               sleep $((try * 60))
             done
             [ "$pushed" = yes ] || continue
-            ref=$(jq -r .id "$nb/kernel-metadata.json")
             for i in $(seq 1 30); do  # up to 15 minutes
               sleep 30
               st=$(kaggle kernels status "$ref" 2>&1 | tail -1)
