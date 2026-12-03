@@ -153,13 +153,17 @@ jobs:
           set -o pipefail
           # Kaggle sometimes rejects a push with a passing error ("The operation was canceled.", run #125),
           # so each push is tried up to 3 times, 1 and then 2 minutes apart.
-          # When the account's other notebooks hold every CPU slot ("Maximum batch CPU session count"), the
-          # data is already published, so that notebook is skipped with a warning; it is re-run with the
-          # next data version. Any other rejection still fails the job.
+          # The account's competition notebooks come first:
+          # - the notebooks run one at a time (the next is pushed only after the previous one has finished),
+          #   so this job never holds more than one of the account's 5 CPU slots;
+          # - when other notebooks hold every slot ("Maximum batch CPU session count"), the data is already
+          #   published, so that notebook is skipped with a warning and re-run with the next data version.
+          # Any other rejection still fails the job.
           for nb in notebooks notebooks/todays-records notebooks/hottest-year notebooks/el-nino; do
+            pushed=no
             for try in 1 2 3; do
               # success = exit 0 and no error text (the CLI can print a rejection and still exit 0)
-              if kaggle kernels push -p "$nb" 2>&1 | tee kernel.log && ! grep -qiE "error|unsuccessful" kernel.log; then break; fi
+              if kaggle kernels push -p "$nb" 2>&1 | tee kernel.log && ! grep -qiE "error|unsuccessful" kernel.log; then pushed=yes; break; fi
               if [ "$try" = 3 ]; then
                 if grep -qi "Maximum batch CPU session count" kernel.log; then
                   echo "::warning::$nb not re-run: every Kaggle CPU slot is in use by other notebooks"; break
@@ -168,6 +172,15 @@ jobs:
               fi
               sleep $((try * 60))
             done
+            [ "$pushed" = yes ] || continue
+            ref=$(jq -r .id "$nb/kernel-metadata.json")
+            for i in $(seq 1 30); do  # up to 15 minutes
+              sleep 30
+              st=$(kaggle kernels status "$ref" 2>&1 | tail -1)
+              echo "$st"
+              if echo "$st" | grep -qE "COMPLETE|ERROR|CANCEL"; then break; fi
+            done
+            if ! echo "$st" | grep -q COMPLETE; then echo "::warning::$ref did not finish cleanly: $st"; fi
           done
 
       # The README charts are drawn from the data on main and pushed to the `charts` branch as a
