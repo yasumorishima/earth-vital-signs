@@ -99,7 +99,7 @@ def frame(d):
         cur[hemi + "_line"].set_data(c.index, c.extent_mkm2)
         if len(c) and not np.isnan(c.rank_lowest_for_day.iloc[-1]):
             n_years = ice[(ice.hemisphere == hemi) & (ice.date.dt.dayofyear == c.index[-1])
-                          & (ice.date.dt.year <= Y) & (ice.date.dt.year >= 1979)].extent_mkm2.notna().sum()
+                          & (ice.date.dt.year <= Y)].extent_mkm2.notna().sum()
             rank_txt[hemi].set_text(f"rank {int(c.rank_lowest_for_day.iloc[-1])} lowest of {n_years}")
     stamp.set_text(f"{Y}: " + (pd.Timestamp(Y, 1, 1) + pd.Timedelta(days=d - 1)).strftime("%d %b"))
     return []

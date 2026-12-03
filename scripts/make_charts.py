@@ -2,8 +2,10 @@
 
 Usage: python scripts/make_charts.py <out_dir>
 
-Writes race.gif (this year against the warmest year, year-to-date) and air_temperature.png,
-sea_ice.png, sst.png, co2.png. The workflow pushes them to the `charts` branch, which the
+Writes today.png (the latest value of each indicator in plain words), spiral.gif (monthly
+global temperature since 1940 as a spiral), race.gif (this year against the warmest year,
+year-to-date), sea_ice_year.gif (this year's sea ice drawn week by week) and
+air_temperature.png, sea_ice.png, sst.png, co2.png. The workflow pushes them to the `charts` branch, which the
 README links to, so they follow the data without adding images to the history of main.
 """
 from __future__ import annotations
@@ -17,7 +19,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+from matplotlib import cm  # noqa: E402
 from matplotlib.animation import FuncAnimation, PillowWriter  # noqa: E402
+from matplotlib.patches import FancyBboxPatch  # noqa: E402
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 GREY, RED, BLACK, BLUE = "#c4c4c4", "#d62728", "#222222", "#1f77b4"
@@ -181,10 +185,186 @@ def race_gif(out: Path) -> None:
     plt.close(fig)
 
 
+def years_on_record(df: pd.DataFrame, col: str, day: pd.Timestamp) -> int:
+    """How many years have a value on this calendar day, up to and including its year (the `of` of a rank)."""
+    d = df.dropna(subset=[col])
+    same = (d.date.dt.month == day.month) & (d.date.dt.day == day.day) & (d.date.dt.year <= day.year)
+    return int(same.sum())
+
+
+def ordinal(n: int) -> str:
+    return {1: "highest", 2: "2nd highest", 3: "3rd highest"}.get(n, f"{n}th highest")
+
+
+def lowest(n: int) -> str:
+    return {1: "lowest", 2: "2nd lowest", 3: "3rd lowest"}.get(n, f"{n}th lowest")
+
+
+def today_card(out: Path) -> None:
+    """The latest value of each indicator, in plain words, ranked against the same calendar day."""
+    air = pd.read_csv(DATA / "air_temperature_daily.csv", parse_dates=["date"])
+    sst = pd.read_csv(DATA / "sst_daily.csv", parse_dates=["date"], low_memory=False)
+    ice = pd.read_csv(DATA / "sea_ice_extent_daily.csv", parse_dates=["date"])
+    co2 = pd.read_csv(DATA / "co2_daily_mauna_loa.csv", parse_dates=["date"]).dropna(subset=["co2_ppm"])
+    enso = pd.read_csv(DATA / "enso_monthly.csv", parse_dates=["date"]).dropna(subset=["oni_anom"])
+
+    tiles = []  # (heading, big number, what it means, rank line, alarming?)
+    a = air.dropna(subset=["global_2t_anom_preindustrial"]).iloc[-1]
+    n = years_on_record(air, "global_2t_anom_preindustrial", a.date)
+    r = int(a.global_rank_warmest_for_day)
+    tiles.append(("AIR TEMPERATURE", f"{a.global_2t_anom_preindustrial:+.2f} °C",
+                  "warmer than before industry (1850-1900)",
+                  f"{ordinal(r)} for {a.date:%-d %b} in {n} years"
+                  + (" (preliminary)" if a.status != "final" else ""), r <= 3))
+    o = sst.dropna(subset=["world_60s_60n_anom_1991_2020"]).iloc[-1]
+    n = years_on_record(sst, "world_60s_60n", o.date)
+    r = int(o.world_60s_60n_rank_warmest_for_day)
+    tiles.append(("OCEAN SURFACE", f"{o.world_60s_60n_anom_1991_2020:+.2f} °C",
+                  "above the 1991-2020 normal (60°S-60°N)",
+                  f"{ordinal(r)} for {o.date:%-d %b} in {n} years", r <= 3))
+    for hemi, name in (("north", "ARCTIC SEA ICE"), ("south", "ANTARCTIC SEA ICE")):
+        h = ice[ice.hemisphere == hemi].dropna(subset=["extent_mkm2", "rank_lowest_for_day"])
+        i = h.iloc[-1]
+        n = years_on_record(h, "extent_mkm2", i.date)  # all years, as the rank counts them
+        r = int(i.rank_lowest_for_day)
+        tiles.append((name, f"{i.extent_mkm2:.1f} million km²",
+                      f"{abs(i.extent_anom_1991_2020_mkm2):.1f} million km² "
+                      f"{'less' if i.extent_anom_1991_2020_mkm2 < 0 else 'more'} than the 1991-2020 normal",
+                      f"{lowest(r)} for {i.date:%-d %b} in {n} years", r <= 3))
+    c = co2.iloc[-1]
+    recent = co2[co2.date > c.date - pd.Timedelta(days=30)].co2_ppm.mean()
+    year_ago = co2[(co2.date > c.date - pd.Timedelta(days=395)) & (co2.date <= c.date - pd.Timedelta(days=365))].co2_ppm.mean()
+    tiles.append(("CO₂ IN THE AIR", f"{c.co2_ppm:.0f} ppm",
+                  "about 280 ppm before industry (Hawaii)",
+                  f"{recent - year_ago:+.1f} ppm on a year ago (30-day means)", True))
+    e = enso.iloc[-1]
+    v = e.oni_anom
+    kind = "El Niño" if v >= 0.5 else "La Niña" if v <= -0.5 else "Neutral"
+    size = ("very strong " if abs(v) >= 2 else "strong " if abs(v) >= 1.5 else
+            "moderate " if abs(v) >= 1 else "weak ") if kind != "Neutral" else ""
+    months = {"DJF": "Dec-Feb", "JFM": "Jan-Mar", "FMA": "Feb-Apr", "MAM": "Mar-May", "AMJ": "Apr-Jun",
+              "MJJ": "May-Jul", "JJA": "Jun-Aug", "JAS": "Jul-Sep", "ASO": "Aug-Oct", "SON": "Sep-Nov",
+              "OND": "Oct-Dec", "NDJ": "Nov-Jan"}
+    tiles.append(("EL NIÑO / LA NIÑA", (size + kind)[0].upper() + (size + kind)[1:],
+                  "Pacific swing that shifts world weather",
+                  f"ONI {v:+.2f} °C ({months.get(e.season, e.season)} {e.date:%Y})", abs(v) >= 1.5))
+
+    fig = plt.figure(figsize=(12, 6.6))
+    fig.text(0.03, 0.93, "Earth's vital signs today", fontsize=24, fontweight="bold", color=BLACK)
+    fig.text(0.03, 0.885, "Each number is compared with the same calendar day in every earlier year "
+             "(ranks: 1 = record).", fontsize=11.5, color="#555555")
+    w, hgt, gx, gy = 0.3, 0.37, 0.0167, 0.035
+    for k, (head, big, means, rank, alarm) in enumerate(tiles):
+        col, row = k % 3, k // 3
+        x0 = 0.03 + col * (w + gx)
+        y0 = 0.45 - row * (hgt + gy)
+        fig.patches.append(FancyBboxPatch((x0, y0), w, hgt, boxstyle="round,pad=0,rounding_size=0.015",
+                                          transform=fig.transFigure, facecolor="#fbeaea" if alarm else "#f2f2f2",
+                                          edgecolor="none"))
+        accent = RED if alarm else "#555555"
+        fig.text(x0 + 0.02, y0 + hgt - 0.06, head, fontsize=12, fontweight="bold", color=accent)
+        fig.text(x0 + 0.02, y0 + hgt - 0.165, big, fontsize=27 if len(big) < 14 else 21,
+                 fontweight="bold", color=BLACK)
+        fig.text(x0 + 0.02, y0 + 0.115, means, fontsize=10.5, color="#444444", wrap=True)
+        fig.text(x0 + 0.02, y0 + 0.045, rank, fontsize=11, fontweight="bold", color=accent)
+    fig.text(0.97, 0.015, f"NOAA, NSIDC, Copernicus · {SOURCE}", ha="right", fontsize=9, color="#777777")
+    fig.savefig(out / "today.png", dpi=100)
+    plt.close(fig)
+
+
+def spiral_gif(out: Path) -> None:
+    """Monthly global temperature above 1850-1900 wound around a clock of months, one turn per year."""
+    air = pd.read_csv(DATA / "air_temperature_daily.csv", parse_dates=["date"])
+    d = air.set_index("date").global_2t_anom_preindustrial
+    g = d.groupby(d.index.to_period("M"))
+    mon = g.mean().where(g.count() >= 0.9 * g.mean().index.days_in_month).dropna()  # months with 90% of days
+    offset = 1.0  # radius = anomaly + offset, so cold months stay inside the 0 C circle
+    theta = 2 * np.pi * (mon.index.month - 1) / 12
+    rad = mon.values + offset
+    years = sorted(set(mon.index.year))
+
+    fig = plt.figure(figsize=(5.6, 6.0))
+    ax = fig.add_axes([0.1, 0.08, 0.8, 0.78], projection="polar")
+    ax.set_theta_zero_location("N")
+    ax.set_theta_direction(-1)
+    ax.set_xticks(2 * np.pi * np.arange(12) / 12, MONTHS[1])
+    ax.set_yticks([])
+    ax.set_ylim(0, max(rad.max(), 2.0 + offset) + 0.15)
+    ax.spines["polar"].set_visible(False)
+    circle = np.linspace(0, 2 * np.pi, 200)
+    for level, c in [(0.0, "#888888"), (1.5, "#ff7f0e"), (2.0, RED)]:
+        ax.plot(circle, np.full_like(circle, level + offset), color=c, lw=1.4, ls="--" if level else "-", zorder=5)
+        ax.text(np.deg2rad(8), level + offset, f"{level:+.1f} °C", color=c, fontsize=10, ha="left", zorder=6,
+                fontweight="bold", bbox=dict(facecolor="white", edgecolor="none", pad=1, alpha=0.85))
+    colors = cm.viridis(np.linspace(0, 1, len(years)))
+    lines = {}
+    for k, y in enumerate(years):
+        m = (mon.index.year == y) | ((mon.index.year == y - 1) & (mon.index.month == 12))  # join to last December
+        (lines[y],) = ax.plot(theta[m], rad[m], color=colors[k], lw=1.4)
+        lines[y].set_visible(False)
+    fig.text(0.5, 0.95, "Global temperature above 1850-1900, month by month", ha="center", fontsize=13)
+    stamp = fig.text(0.5, 0.45, "", ha="center", va="center", fontsize=22, fontweight="bold", color="#333333")
+    fig.text(0.99, 0.01, f"ERA5 via Copernicus · {SOURCE}", ha="right", fontsize=7, color="#777777")
+
+    def frame(i):
+        for y in years[: i + 1]:
+            lines[y].set_visible(True)
+        stamp.set_text(str(years[i]))
+        return []
+
+    FuncAnimation(fig, frame, frames=list(range(len(years))) + [len(years) - 1] * 12, blit=False).save(
+        out / "spiral.gif", writer=PillowWriter(fps=8), dpi=64)
+    plt.close(fig)
+
+
+def sea_ice_gif(out: Path) -> None:
+    """This year's Arctic and Antarctic sea ice drawn week by week over every year since 1979."""
+    every = pd.read_csv(DATA / "sea_ice_extent_daily.csv", parse_dates=["date"])
+    ice = every[every.date.dt.year >= 1979]  # grey lines: complete years only
+    y = int(ice.date.dt.year.max())
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.8))
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.84, bottom=0.1, wspace=0.18)  # fixed frame
+    cur, lines, rank_txt = {}, {}, {}
+    for ax, hemi, name in zip(axes, ("north", "south"), ("Arctic", "Antarctic")):
+        h = ice[ice.hemisphere == hemi].dropna(subset=["extent_mkm2"])
+        h = h.assign(doy=h.date.dt.dayofyear)
+        for _, g in h[h.date.dt.year < y].groupby(h.date.dt.year):
+            ax.plot(g.doy, g.extent_mkm2, color=GREY, lw=0.6, alpha=0.7)
+        cur[hemi] = h[h.date.dt.year == y].set_index("doy")
+        (lines[hemi],) = ax.plot([], [], color=RED, lw=2.8, label=str(y))
+        # in the corner the lines leave empty: low in the Arctic, high in the Antarctic
+        rank_txt[hemi] = ax.text(0.03, 0.06 if hemi == "north" else 0.9, "", transform=ax.transAxes,
+                                 fontsize=12, color=RED, fontweight="bold")
+        ax.set_xlim(1, 366)
+        ax.set_xticks([1, 91, 182, 274], ["Jan", "Apr", "Jul", "Oct"])
+        ax.set_title(name)
+        ax.set_ylabel("Million km²")
+    axes[0].legend(loc="upper right", frameon=False)
+    stamp = fig.text(0.5, 0.93, "", ha="center", fontsize=16, fontweight="bold")
+    fig.text(0.99, 0.01, f"NSIDC Sea Ice Index · {SOURCE}", ha="right", fontsize=8, color="#777777")
+    last = int(max(cur["north"].index.max(), cur["south"].index.max()))
+    steps = list(range(7, last + 1, 7)) + ([last] if last % 7 else [])
+
+    def frame(d):
+        for hemi in ("north", "south"):
+            c = cur[hemi][cur[hemi].index <= d]
+            lines[hemi].set_data(c.index, c.extent_mkm2)
+            if len(c) and not np.isnan(c.rank_lowest_for_day.iloc[-1]):
+                # the rank counts every year with a value on the date, 1978 included
+                n = years_on_record(every[every.hemisphere == hemi], "extent_mkm2", c.date.iloc[-1])
+                rank_txt[hemi].set_text(f"{lowest(int(c.rank_lowest_for_day.iloc[-1]))} of {n} years for the date")
+        stamp.set_text(f"{y}: " + (pd.Timestamp(y, 1, 1) + pd.Timedelta(days=d - 1)).strftime("%d %b"))
+        return []
+
+    FuncAnimation(fig, frame, frames=steps + [steps[-1]] * 10, blit=False).save(
+        out / "sea_ice_year.gif", writer=PillowWriter(fps=8), dpi=80)
+    plt.close(fig)
+
+
 def main() -> None:
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    for draw in (race_gif, air_chart, sea_ice_chart, sst_chart, co2_chart):
+    for draw in (today_card, spiral_gif, race_gif, sea_ice_gif, air_chart, sea_ice_chart, sst_chart, co2_chart):
         draw(out)
     for p in sorted(out.iterdir()):
         print(f"{p.name}: {p.stat().st_size / 1e3:.0f} kB")
