@@ -1,23 +1,86 @@
 # Earth Vital Signs
 
-The planet's headline climate indicators as tidy CSV, rebuilt every day by GitHub Actions from the original NOAA, NSIDC and Copernicus files.
+**A daily check-up of the planet.** Air and ocean temperature, polar sea ice, CO₂ and El Niño, collected every day from NOAA, NSIDC and Copernicus, checked, and turned into charts and free data anyone can use.
 
-**On Kaggle:** the dataset [**Earth Vital Signs - Daily Climate Indicators**](https://www.kaggle.com/datasets/yasunorim/earth-vital-signs-daily) gets a new version each day the data changes, and these notebooks run on it:
+<p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/today.png" alt="Today's air temperature, ocean temperature, Arctic and Antarctic sea ice, CO2 and El Niño, each ranked against the same day in earlier years" width="100%"></p>
 
-| Notebook | What it shows | Source |
-|---|---|---|
-| [El Nino 2026: how strong, and how much warmer?](https://www.kaggle.com/code/yasunorim/el-nino-2026-how-strong-and-how-much-warmer) | The running El Niño ranked against every event since 1950, global temperature with El Niño removed, and the El Niño warming expected in the coming months | [el-nino.ipynb](notebooks/el-nino/el-nino.ipynb) |
-| [Will this year be the warmest?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-will-this-year-be-the-warmest) | The year-to-date race against the record year, the pace the rest of the year would need, days above 1.5 C | [hottest-year.ipynb](notebooks/hottest-year/hottest-year.ipynb) |
-| [Is today a climate record?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-is-today-a-climate-record) | The latest day of each series ranked against the same date in every earlier year | [todays-records.ipynb](notebooks/todays-records/todays-records.ipynb) |
-| [A first look](https://www.kaggle.com/code/yasunorim/earth-vital-signs-a-first-look) | A tour of every file | [starter](notebooks/earth-vital-signs-starter.ipynb) |
+<p align="center"><sub>Every picture on this page is redrawn automatically after each daily update. "Highest for 1 Dec in 87 years" means that, of the 87 years with a value for 1 December, none was warmer.</sub></p>
 
-All four are re-run after every daily version, so their numbers and animations are always current.
+---
 
-<p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/race.gif" alt="This year's year-to-date global temperature against the warmest year, week by week" width="640"></p>
+## The story in four pictures
 
-<p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/air_temperature.png" alt="Daily global air temperature above 1850-1900 for every year since 1940, this year in red" width="100%"></p>
+### 1. The planet keeps getting warmer
 
-The charts are redrawn from the CSVs below after every update; more are in [Charts](#charts).
+<p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/spiral.gif" alt="Monthly global temperature since 1940 wound into a spiral that grows outward year by year" width="420"></p>
+
+Each loop is one year, January at the top, going round like a clock. The further out the line, the warmer that month was compared with 1850-1900, before industry took off. The early years (dark blue) stay near the middle; recent years (yellow) push past the dashed **+1.5 °C** circle and touch **+2.0 °C**. A single month above 1.5 °C is not the Paris Agreement limit, which is about warming averaged over some 20 years, but the direction is clear.
+
+### 2. Will this year be the hottest ever measured?
+
+<p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/race.gif" alt="This year's average temperature so far, racing the warmest year on record week by week" width="640"></p>
+
+The red line is this year's average temperature so far; the black line is the record year at the same point. Wherever red is above black, this year is ahead.
+
+### 3. Polar sea ice is running low
+
+<p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/sea_ice_year.gif" alt="This year's Arctic and Antarctic sea ice drawn week by week over every year since 1979" width="100%"></p>
+
+Each grey line is one year since 1979. Sea ice grows in winter and melts in summer, so the lines rise and fall. The red line is this year: the lower it runs, the less ice there is than usual for that date.
+
+### 4. The cause: CO₂ keeps climbing
+
+<p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/co2.png" alt="Daily CO2 measured at Mauna Loa, Hawaii, since 1974, rising every year" width="100%"></p>
+
+Carbon dioxide measured on Mauna Loa, Hawaii. Before industry it was about 280 ppm (parts per million). The yearly wiggle is plants breathing in and out with the seasons; the climb underneath is mostly from burning coal, oil and gas. CO₂ traps heat, which is why the pictures above move the way they do.
+
+<details>
+<summary><b>More charts: every day of every year for air and ocean temperature, and both poles</b></summary>
+
+Every grey line is one complete year; the red line is this year and the black one the record year.
+
+![Daily global air temperature above 1850-1900 for every year since 1940](https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/air_temperature.png)
+
+![Daily sea surface temperature 60S-60N for every year since 1982](https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/sst.png)
+
+![Arctic and Antarctic sea ice extent for every year since 1979](https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/sea_ice.png)
+
+</details>
+
+---
+
+## How it works
+
+Every day, without anyone pressing a button:
+
+```mermaid
+flowchart LR
+    A["🛰️ Satellites and stations<br/>NOAA · NSIDC · Copernicus"] --> B["🤖 Daily robot<br/>downloads the newest numbers"]
+    B --> C(["✅ Checks<br/>complete? plausible?<br/>matches the official figures?"])
+    C -- all pass --> D["📊 Updated data and charts<br/>this page · Kaggle"]
+    C -- any fails --> E["🛑 Nothing changes<br/>yesterday's data stays"]
+```
+
+The checks matter: if a source sends a broken file, the update stops instead of publishing wrong numbers. [How each update is checked](#how-each-update-is-checked) lists them.
+
+## Explore it yourself, no installation needed
+
+The data is published on Kaggle as [**Earth Vital Signs - Daily Climate Indicators**](https://www.kaggle.com/datasets/yasunorim/earth-vital-signs-daily). These notebooks open in your browser, with charts and short explanations, and re-run after every daily update:
+
+| Notebook | The question it answers |
+|---|---|
+| [El Nino 2026: how strong, and how much warmer?](https://www.kaggle.com/code/yasunorim/el-nino-2026-how-strong-and-how-much-warmer) | How does the current El Niño compare with every one since 1950, and how much of the recent heat is El Niño? ([source](notebooks/el-nino/el-nino.ipynb)) |
+| [Will this year be the warmest?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-will-this-year-be-the-warmest) | Is this year on course for a record, and how many days went above 1.5 °C? ([source](notebooks/hottest-year/hottest-year.ipynb)) |
+| [Is today a climate record?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-is-today-a-climate-record) | Where does the latest day rank against the same date in every earlier year? ([source](notebooks/todays-records/todays-records.ipynb)) |
+| [A first look](https://www.kaggle.com/code/yasunorim/earth-vital-signs-a-first-look) | A guided tour of every file, starting with the temperature spiral ([source](notebooks/earth-vital-signs-starter.ipynb)) |
+
+You can also download the CSV files below and open them in Excel or Google Sheets.
+
+---
+
+## For data users
+
+### Files
 
 | File | What | From |
 |---|---|---|
@@ -31,29 +94,22 @@ The charts are redrawn from the CSVs below after every update; more are in [Char
 | [`data/climate_drivers_monthly.csv`](data/climate_drivers_monthly.csv) | Greenhouse gas effective radiative forcing (CO2, CH4, N2O; NOAA AGGI expressions), total solar irradiance (NOAA CDR), PDO (NOAA NCEI) | 1854-01 |
 | [`data/climate_monthly_panel.csv`](data/climate_monthly_panel.csv) | Everything above as monthly columns, one row per month | 1950-01 |
 
-Column-by-column descriptions are in [`kaggle/settings.json`](kaggle/settings.json) (generated with the Kaggle metadata by `scripts/make_kaggle_meta.py`, which fails if a description and the data disagree). The latest dates are in [`data/summary.json`](data/summary.json). The Kaggle dataset and notebooks are listed [at the top](#earth-vital-signs).
+Column-by-column descriptions are in [`kaggle/settings.json`](kaggle/settings.json) (generated with the Kaggle metadata by `scripts/make_kaggle_meta.py`, which fails if a description and the data disagree). The latest dates are in [`data/summary.json`](data/summary.json). The charts are drawn by [`scripts/make_charts.py`](scripts/make_charts.py) and pushed to the [`charts`](../../tree/charts) branch, replacing the previous set.
 
-## Charts
+The El Niño strength on the check-up card uses the customary ONI bands (weak 0.5, moderate 1.0, strong 1.5, very strong 2.0 °C); NOAA CPC's official episode rule is in `enso_monthly.csv`.
 
-Every grey line is one complete year; the red line is this year and the black one the record year.
-
-![Arctic and Antarctic sea ice extent for every year since 1979](https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/sea_ice.png)
-
-![Daily sea surface temperature 60S-60N for every year since 1982](https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/sst.png)
-
-![Daily CO2 at Mauna Loa since 1974](https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/co2.png)
-
-They are drawn by [`scripts/make_charts.py`](scripts/make_charts.py) and pushed to the [`charts`](../../tree/charts) branch, replacing the previous set.
-
-## Why another copy
+### Why another copy
 
 The most-used Kaggle copies of these series stopped updating in 2017-2019. This one is regenerated daily, adds what the sources do not publish (daily Niño-box and regional SST, ranks and records for each calendar day, a monthly panel of all indicators), and only changes after checks pass.
 
 Ranks and record flags compare a value with the same calendar day of its own year and earlier years only, so later years never change an earlier day (a recent day can still move while the source may revise its value), and the columns can be used as targets without look-ahead.
 
-## How each update is checked
+### How each update is checked
 
 `scripts/build.py` fetches every source, then runs gates before writing anything. One failure stops the whole update and leaves `data/` as it was.
+
+<details>
+<summary>All checks</summary>
 
 - Dates are unique; the daily SST and air temperature series have no missing days and every region is defined every day.
 - Values are inside a plausible physical range.
@@ -62,6 +118,8 @@ Ranks and record flags compare a value with the same calendar day of its own yea
 - SST means are computed here from the full 0.25-degree OISST v2.1 grid (cos-latitude weights, ocean cells only). Each run recomputes one finalized day from NCEI's separate per-day file and requires the same means for all 11 regions to within 0.005 C, compares the 7-day means of the four Niño boxes with NOAA CPC's weekly Niño SST over the last year, and compares the 60S-60N anomaly with ERA5's independent SST (Copernicus Climate Pulse).
 - The derived columns are checked against what their publishers print. The anomaly above 1850-1900 uses C3S's day-of-year offset (0.88 + 0.05 sin + 0.07 cos, 0.79-0.97 C); its yearly means must reproduce C3S's published 1.48 C (2023), 1.60 C (2024) and 1.47 C (2025), and the offset's peak and dip must fall in the months C3S states. The El Niño / La Niña episodes must match the colours of CPC's own ONI and RONI tables (a difference is allowed only at a value of exactly +-0.45, which CPC rounds from more digits than it publishes, or where a run is still open). The annual means of the greenhouse gas forcing must reproduce NOAA's AGGI table within 0.004 W m-2. The solar irradiance years already published must come back unchanged when re-downloaded.
 - `scripts/test_get.py` runs first and checks that the downloader fails closed on a 404, a server that ignores HTTP Range, and a file replaced mid-download, and resumes dropped connections to the exact bytes. `scripts/test_derived.py` checks the offset, the episode rule, the CPC table parser, the year-to-date means and the forcing expressions against values worked out by hand.
+
+</details>
 
 ## Sources and citation
 
