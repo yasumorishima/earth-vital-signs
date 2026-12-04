@@ -5,9 +5,11 @@ published files. A scheduled run compares that with the repository and publishes
 when they differ, so a failed upload is retried by the next run instead of waiting for
 new data.
 
-It also lists the account's notebooks on this dataset whose last run started before the
-latest version was created (stale=<refs>), so a notebook skipped because every CPU slot was
-taken is re-run by a later scheduled run, once a slot is free, without waiting for new data.
+It also lists the account's notebooks on this dataset that are due for a re-run (stale=<refs>):
+their last run started before the latest version was created and at least a week ago (or they
+never ran). The notebooks are refreshed about once a week rather than with every daily version,
+which keeps the account's Kaggle CPU slots free for competition notebooks; one skipped because
+every slot was taken stays due and is re-run by a later scheduled run once a slot is free.
 
 Usage: python scripts/kaggle_published.py <owner>/<dataset> <commit> [<notebook ref> ...]
 Writes behind=true|false and stale=<space-separated refs> to $GITHUB_OUTPUT (if set) and prints them.
@@ -17,7 +19,9 @@ from __future__ import annotations
 import os
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 
+RERUN_EVERY = timedelta(days=7)
 NOTES_COMMIT = re.compile(r"\(commit ([0-9a-f]{7,40})\)")
 
 
@@ -31,9 +35,11 @@ def is_behind(published: str | None, commit: str) -> bool:
     return not published or not (commit.startswith(published) or published.startswith(commit))
 
 
-def stale_refs(version_created, last_runs: dict, refs: list[str]) -> list[str]:
-    # a notebook with no recorded run, or one that started before the version existed, is stale
-    return [r for r in refs if last_runs.get(r) is None or last_runs[r] < version_created]
+def stale_refs(version_created, last_runs: dict, refs: list[str], now) -> list[str]:
+    # due: never ran, or last ran before the latest version and at least RERUN_EVERY ago
+    def due(t):
+        return t is None or (t < version_created and t <= now - RERUN_EVERY)
+    return [r for r in refs if due(last_runs.get(r))]
 
 
 def latest_version(dataset: str):
@@ -85,7 +91,10 @@ def main() -> None:
             last_runs = {r: created for r in refs}
         for r in refs:
             print(f"{r}: last run {last_runs.get(r)}")
-        stale = stale_refs(created, last_runs, refs)
+        now = datetime.now(timezone.utc)
+        if created.tzinfo is None:  # the SDK returns naive UTC times
+            now = now.replace(tzinfo=None)
+        stale = stale_refs(created, last_runs, refs, now)
     lines = [f"behind={'true' if behind else 'false'}", f"stale={' '.join(stale)}"]
     print("\n".join(lines))
     out = os.environ.get("GITHUB_OUTPUT")
