@@ -8,7 +8,7 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 - `scripts/kaggle_published.py`: Kaggle 最新版の版メモ `(commit <sha>)` とリポジトリを比べ、`behind=true|false` を出す。
 - `scripts/make_charts.py`: README の図を描く。today.png(各指標の最新値と同じ暦日での順位を平易な言葉で並べたカード)、spiral.gif(温度スパイラル)、race.gif、sea_ice_year.gif(今年の海氷を週ごとに描く)、気温・海氷・海面水温・CO2 の PNG。ワークフローの最後のステップが `charts` ブランチに1コミットで force push し、README は raw.githubusercontent.com の `charts/` を参照する(main の履歴に画像をためないため)。
 - テスト(ネット不要、CI でも実行): `python scripts/test_get.py`、`python scripts/test_derived.py`。
-- `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。Kaggle 上のノートブックは 4 本(a first look、today's records、hottest year、El Nino)。一度送れば終わりで、ワークフローは再実行しない(2026-12-04 まではデータ公開のたびに再実行していた。中身を新しくしたいときだけ手元から送る。a first look は 2026-12-02 に追加。`notebooks/` 直下の kernel-metadata.json がそれ)。`mutants_derived.py` はゲートの効き目検査(要ネット)。
+- `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。Kaggle 上のノートブックは 4 本(a first look、today's records、hottest year、El Nino)。一度送れば終わりで、再実行しない(2026-12-04 まではデータ公開のたびに再実行していた。a first look は 2026-12-02 に追加。`notebooks/` 直下の kernel-metadata.json がそれ)。`mutants_derived.py` はゲートの効き目検査(要ネット)。
 
 ## ワークフロー `.github/workflows/update.yml`
 - 定期実行は 06:17 / 13:47 / 21:23 UTC の1日3回。GitHub 側で数時間遅れることがよくある。
@@ -33,6 +33,7 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 ## 作業ルール
 - 返答は日本語。PR を作ってマージまでしてよい(squash)。
 - データを守るゲートや「失敗したら何も書かない」性質は弱めない。
+- コンペ以外のノートブック(このリポジトリの 4 本)は、一度 Kaggle に送ったら再実行しない。データが新しくなっても動かさない。Kaggle の CPU 枠はコンペのノートブックのもの。送り直すのは、持ち主が頼んだときだけ。
 
 ## 経緯(2026-10)
 - 10/22〜27: kaggle 2.2.5 が出て警告行で jq が壊れ、公開が止まった(Kaggle は v42 のまま)。PR #3 で直した。
@@ -129,4 +130,4 @@ Anthropic「Building strong safety evaluations」(2026-11-13)の教訓を、こ�
 - 05:36 UTC、v114 で未実行だった 4 本を手元から kg.py で1本ずつ送った(4 本とも約 1 分で COMPLETE)。
 - 一度は週1回の再実行にした(PR #23、#24)。持ち主の指摘「ノートブックの提出なんて一回で終わるでしょ」で、ワークフローから再実行の手順そのものを外した。ノートブックは最後の実行時点の結果を表示し、新しい数値は Copy & Edit して実行すれば出る(README、データセットの説明、ノートブック本文をそう直した)。
 - `kaggle_published.py` は `behind=` だけを出す形に戻した。
-- 手元から送るときの手順:`notebooks/` の各ディレクトリで `kaggle kernels push -p <dir>`(クラウド環境では kg.py 経由)。コンペのノートブックが動いていないか先に確かめる。
+- 持ち主の原則「コンペでもないのに、ノートブックは何度も動かさない」。この日の朝に 4 本を手元から再実行したのも不要だった。
