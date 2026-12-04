@@ -1,5 +1,5 @@
 """Generate notebooks/hottest-year/hottest-year.ipynb (run once; the notebook is committed and re-run on Kaggle
-after every daily dataset version)."""
+about once a week on the latest dataset version)."""
 import json
 from pathlib import Path
 
@@ -22,7 +22,7 @@ The daily **Earth Vital Signs** dataset carries the global mean air temperature 
 
 This notebook uses those columns to follow the race between this year and the record year, to show how far the rest of the year would have to run to take the record, and to look at what drives the year-to-year swings (El Niño, greenhouse gas forcing, the Sun).
 
-It is re-run after every daily version of the dataset, so the numbers below are always up to date. Build code and checks: https://github.com/yasumorishima/earth-vital-signs
+It is re-run about once a week on the latest version of the dataset, so the numbers below are at most about a week old. Build code and checks: https://github.com/yasumorishima/earth-vital-signs
 """)
 
 code("""

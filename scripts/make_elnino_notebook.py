@@ -24,7 +24,7 @@ A strong El Niño is under way in the tropical Pacific. This notebook uses the d
 2. **How much does El Niño move global temperature?** A small regression model of the monthly global air temperature (ERA5) on El Niño, CO2 and the Sun, fitted on 1958 onwards, and the temperature with El Niño taken out.
 3. **What does that imply for the coming months?** The El Niño contribution that is already "in the pipeline" (global temperature follows El Niño by a few months), plus scenarios in which this event fades the way earlier strong ones did.
 
-The notebook is re-run after every daily version of the dataset, so every number below is computed from the latest data; the text never hard-codes a result. Build code and checks: https://github.com/yasumorishima/earth-vital-signs
+The notebook is re-run about once a week on the latest version of the dataset, so every number below is computed from the data as of its last run; the text never hard-codes a result. Build code and checks: https://github.com/yasumorishima/earth-vital-signs
 """)
 
 code("""
