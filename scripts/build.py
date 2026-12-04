@@ -470,7 +470,11 @@ def grid_years(name: str, url: str, var: str, regions: dict, offset: float, firs
             # a backfill, or any error that could mean wrong bytes, still fails.
             # Keeping it is a stopgap, so it fails once the kept table is KEPT_LIMIT_DAYS old:
             # a permanent refusal must not leave the table frozen behind a warning nobody is sent.
-            if not (backfill_from or years_only) and _refused(e) and len(old):
+            # 404 is kept the same way: on 2026-12-04 PSL's THREDDS listed an empty Datasets folder
+            # and answered 404 for every file (OISST, ERSST alike), so run #199 failed and no table
+            # updated. A file that really moved still fails through the same 14-day gate.
+            gone = isinstance(e, urllib.error.HTTPError) and e.code == 404
+            if not (backfill_from or years_only) and (_refused(e) or gone) and len(old):
                 why = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else "no progress"
                 last = pd.Timestamp(old.date.max()).date()
                 fresh(False, f"{name}: {url.format(y=y)} kept refusing ({why}); "
