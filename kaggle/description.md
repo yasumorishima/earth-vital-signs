@@ -4,7 +4,7 @@ The popular Kaggle copies of these series stopped updating in 2017-2019. This on
 
 Source code and the full history of every update: https://github.com/yasumorishima/earth-vital-signs
 
-Notebooks: [a first look](https://www.kaggle.com/code/yasunorim/earth-vital-signs-a-first-look), plus [is today a climate record?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-is-today-a-climate-record) [will this year be the warmest?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-will-this-year-be-the-warmest) and [El Nino 2026: how strong, and how much warmer?](https://www.kaggle.com/code/yasunorim/el-nino-2026-how-strong-and-how-much-warmer), which are re-run about once a week on the latest version.
+Notebooks: [a first look](https://www.kaggle.com/code/yasunorim/earth-vital-signs-a-first-look), plus [is today a climate record?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-is-today-a-climate-record) [will this year be the warmest?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-will-this-year-be-the-warmest) and [El Nino 2026: how strong, and how much warmer?](https://www.kaggle.com/code/yasunorim/el-nino-2026-how-strong-and-how-much-warmer), which show the data as of their last run (Copy & Edit and run one for the latest numbers).
 
 ## Files
 
