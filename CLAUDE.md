@@ -5,10 +5,10 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 ## 構成
 - `scripts/build.py`: 取得 → 派生列 → ゲート。どれか1つでもゲートが FAIL なら `data/` に書かずに終了 1。`data/` と Kaggle 用の `_build/` を書く。
 - `scripts/make_kaggle_meta.py`: `kaggle/dataset-metadata.json` と `kaggle/settings.json` を生成し、CSV の列と食い違えば失敗。
-- `scripts/kaggle_published.py`: Kaggle 最新版の版メモ `(commit <sha>)` とリポジトリを比べ、`behind=true|false` を出す。再実行が要るノートブック(最終実行が最新版の作成より前で、しかも 7 日以上前。一度も実行していないものを含む)を `stale=` に出す。
+- `scripts/kaggle_published.py`: Kaggle 最新版の版メモ `(commit <sha>)` とリポジトリを比べ、`behind=true|false` を出す。
 - `scripts/make_charts.py`: README の図を描く。today.png(各指標の最新値と同じ暦日での順位を平易な言葉で並べたカード)、spiral.gif(温度スパイラル)、race.gif、sea_ice_year.gif(今年の海氷を週ごとに描く)、気温・海氷・海面水温・CO2 の PNG。ワークフローの最後のステップが `charts` ブランチに1コミットで force push し、README は raw.githubusercontent.com の `charts/` を参照する(main の履歴に画像をためないため)。
 - テスト(ネット不要、CI でも実行): `python scripts/test_get.py`、`python scripts/test_derived.py`。
-- `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。Kaggle 上のノートブックは 4 本(a first look、today's records、hottest year、El Nino)で、4 本とも週に1回ほど再実行される(2026-12-04 までは公開のたび。a first look は 2026-12-02 に追加。`notebooks/` 直下の kernel-metadata.json がそれ)。`mutants_derived.py` はゲートの効き目検査(要ネット)。
+- `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。Kaggle 上のノートブックは 4 本(a first look、today's records、hottest year、El Nino)。一度送れば終わりで、ワークフローは再実行しない(2026-12-04 まではデータ公開のたびに再実行していた。中身を新しくしたいときだけ手元から送る。a first look は 2026-12-02 に追加。`notebooks/` 直下の kernel-metadata.json がそれ)。`mutants_derived.py` はゲートの効き目検査(要ネット)。
 
 ## ワークフロー `.github/workflows/update.yml`
 - 定期実行は 06:17 / 13:47 / 21:23 UTC の1日3回。GitHub 側で数時間遅れることがよくある。
@@ -17,7 +17,7 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 - checkout の `fetch-depth: 50` は、`git log -- data/` が最終データコミットを見つけるために必要。
 - `build.py` が終了 75 のときは、ソースに届かなかったことを表す(通信エラー、5xx/408/429、ダウンロード停滞)。定期実行で `data/` の更新から 48 時間未満なら、警告だけ出して成功扱いにし、コミットと Kaggle を飛ばす。手動実行や 48 時間以上経っている場合は失敗にする。
 - 通信エラーのやり直しは 30 秒・1・2・4・5 分(計約 12 分)。HTTP 429/5xx は従来どおり。
-- ノートブックの再実行(`kaggle kernels push`)は1本につき最大3回、1分・2分空けてやり直す。3回とも「Maximum batch CPU session count」(同じアカウントのほかのノートブックが CPU の同時実行枠 5 を使い切っている)なら、警告を出してその1本を飛ばす(データは公開済み)。ノートブックの再実行は週に1回ほど(2026-12-04 から。それまではデータ公開のたび)。定期実行は、`stale=` に出た1本(最終実行が最新版の作成より前で、7 日以上前)だけを再実行する。枠が埋まって飛ばした1本も `stale=` に残るので、後の定期実行が枠の空いたときに再実行する。ノートブック一覧が取れないときは、警告だけ出して再実行しない。手動実行で publish=true のときは 4 本とも再実行する。それ以外の拒否は失敗にする(2026-12-02、santa26 の 5 本が枠を占めていて気づいた)。コンペのノートブックを優先するため、4 本は1本ずつ順に動かす(前の1本の実行が終わるまで次を送らない。最大15分待つ)。こうすると、このジョブが使う CPU 枠は常に1つ以下になる。実行が ERROR や時間切れで終わっても、警告だけにする(2026-12-03)。
+- ワークフローは Kaggle のノートブックを動かさない(2026-12-04 に再実行の手順を外した)。コンペのノートブックが同じアカウントの CPU 枠 5 を使うので、データ更新がその枠を取らないようにするため。データの公開と README の図は今までどおり毎日。
 
 - 依存パッケージの脆弱性: `.github/dependabot.yml` はセキュリティ更新だけ(通常の版上げは上限 0 で止めている)。Dependabot の PR は `dependabot-automerge.yml` が requirements の導入とネット不要テストを通してから squash マージする(2026-12-01)。
 
@@ -125,6 +125,8 @@ Anthropic「Building strong safety evaluations」(2026-11-13)の教訓を、こ�
 - run #196(21:02):santa26 などが CPU 枠 5 を使い切っていて、4 本とも 3 回拒否され、警告を出して飛ばした(手順は計 12 分 47 秒)。run は成功、データは公開済み。
 - run #194(07:33):NCEI の OISST に届かず終了 75。警告だけで成功扱いになった。
 
-### 2026-12-04 ノートブックの再実行を週1回にした
-- 05:36 UTC、ほかのノートブックが geo-redo1184-def の1本しか動いていなかったので、v114 で未実行だった 4 本を手元から kg.py で1本ずつ送った。4 本とも約 1 分で COMPLETE。
-- 持ち主の判断「1週間に1回くらいの更新でいい」で、データ公開のたびの再実行をやめた。定期実行は、最終実行が最新版より前で 7 日以上前のものだけを再実行する(上のワークフローの項)。コンペのノートブックが CPU 枠を使える時間が増える。データの公開は今までどおり毎日。
+### 2026-12-04 ノートブックの自動再実行をやめた
+- 05:36 UTC、v114 で未実行だった 4 本を手元から kg.py で1本ずつ送った(4 本とも約 1 分で COMPLETE)。
+- 一度は週1回の再実行にした(PR #23、#24)。持ち主の指摘「ノートブックの提出なんて一回で終わるでしょ」で、ワークフローから再実行の手順そのものを外した。ノートブックは最後の実行時点の結果を表示し、新しい数値は Copy & Edit して実行すれば出る(README、データセットの説明、ノートブック本文をそう直した)。
+- `kaggle_published.py` は `behind=` だけを出す形に戻した。
+- 手元から送るときの手順:`notebooks/` の各ディレクトリで `kaggle kernels push -p <dir>`(クラウド環境では kg.py 経由)。コンペのノートブックが動いていないか先に確かめる。

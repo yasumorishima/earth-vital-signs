@@ -1,5 +1,4 @@
-"""Generate notebooks/el-nino/el-nino.ipynb (run once; the notebook is committed and re-run on Kaggle after
-every daily dataset version)."""
+"""Generate notebooks/el-nino/el-nino.ipynb (run once; the notebook is committed and pushed to Kaggle)."""
 import json
 from pathlib import Path
 
@@ -24,7 +23,7 @@ A strong El Niño is under way in the tropical Pacific. This notebook uses the d
 2. **How much does El Niño move global temperature?** A small regression model of the monthly global air temperature (ERA5) on El Niño, CO2 and the Sun, fitted on 1958 onwards, and the temperature with El Niño taken out.
 3. **What does that imply for the coming months?** The El Niño contribution that is already "in the pipeline" (global temperature follows El Niño by a few months), plus scenarios in which this event fades the way earlier strong ones did.
 
-The notebook is re-run about once a week on the latest version of the dataset, so every number below is computed from the data as of its last run; the text never hard-codes a result. Build code and checks: https://github.com/yasumorishima/earth-vital-signs
+Every number below is computed from the dataset when the notebook runs (Copy & Edit and run it for the latest data); the text never hard-codes a result. Build code and checks: https://github.com/yasumorishima/earth-vital-signs
 """)
 
 code("""
