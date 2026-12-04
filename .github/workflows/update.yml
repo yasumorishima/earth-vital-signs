@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: write
+  issues: write  # scripts/source_alert.py keeps the source-alert issue
 
 concurrency:
   group: update-data
@@ -54,6 +55,9 @@ jobs:
 
       - name: Test the derived columns (pre-industrial offset, ENSO episodes, CPC table parser, forcing)
         run: python scripts/test_derived.py
+
+      - name: Test the source-alert issue logic
+        run: python scripts/source_alert.py --self-test
 
       # Gates run inside build.py; any failure exits non-zero before data/ is touched.
       # Exit 75 means a source could not be reached after the retries. A scheduled run then ends with a
@@ -144,3 +148,16 @@ jobs:
           git add -A
           git commit -qm "charts: data through $(jq -r '.sst_daily.last_date' ../data/summary.json)"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" charts
+
+      # Warnings (a stale source, a table kept from the last commit, exit 75) only show on the run
+      # page. This keeps one `source-alert` issue in step: opened on the first warning, commented
+      # only when the set of warnings changes, closed by the first clean run. Runs after a failure too.
+      - name: Report warnings as an issue
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+          SKIPPED: ${{ steps.build.outputs.skipped }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python scripts/source_alert.py
