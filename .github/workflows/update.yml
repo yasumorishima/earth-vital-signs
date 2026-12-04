@@ -133,16 +133,19 @@ jobs:
           # the CLI can print a rejected upload and still exit 0
           if grep -qiE "error|unsuccessful" kaggle.log; then exit 1; fi
 
-      # All four notebooks (`notebooks/` itself holds the starter) read the latest dataset version, so they are re-run once
-      # that version has finished processing; otherwise they would show the previous day.
-      # A notebook skipped earlier because every CPU slot was taken is still older than the latest version
-      # (steps.kaggle.outputs.stale), so a later scheduled run re-runs just that one when a slot is free.
+      # The four notebooks (`notebooks/` itself holds the starter) read the latest dataset version. They are
+      # refreshed about once a week, not with every daily version, so the account's Kaggle CPU slots stay
+      # free for competition notebooks: a scheduled run re-runs only those whose last run is older than the
+      # latest version and at least a week old (steps.kaggle.outputs.stale). One skipped because every slot
+      # was taken stays due, so a later scheduled run re-runs it when a slot is free. A manual run with
+      # publish=true re-runs all four.
       - name: Re-run the notebooks on Kaggle
-        if: inputs.publish || steps.kaggle.outputs.behind == 'true' || steps.kaggle.outputs.stale != ''
+        if: inputs.publish || steps.kaggle.outputs.stale != ''
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
           PUBLISHED: ${{ inputs.publish || steps.kaggle.outputs.behind == 'true' }}
+          ALL: ${{ inputs.publish }}
           STALE: ${{ steps.kaggle.outputs.stale }}
         run: |
           # `status` reports the current version: wait until it is newer than before the upload and ready
@@ -168,8 +171,8 @@ jobs:
           # Any other rejection still fails the job.
           for nb in notebooks notebooks/todays-records notebooks/hottest-year notebooks/el-nino; do
             ref=$(jq -r .id "$nb/kernel-metadata.json")
-            # without a new upload, only the notebooks that have not run on the latest version
-            if [ "$PUBLISHED" != true ] && ! printf '%s\n' $STALE | grep -qx "$ref"; then echo "$ref already ran on the latest version"; continue; fi
+            # a scheduled run re-runs only the notebooks that are due
+            if [ "$ALL" != true ] && ! printf '%s\n' $STALE | grep -qx "$ref"; then echo "$ref not due (ran on the latest version or within the last week)"; continue; fi
             pushed=no
             for try in 1 2 3; do
               # success = exit 0 and no error text (the CLI can print a rejection and still exit 0)
