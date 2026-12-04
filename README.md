@@ -11,7 +11,7 @@ The planet's headline climate indicators as tidy CSV, rebuilt every day by GitHu
 | [Is today a climate record?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-is-today-a-climate-record) | The latest day of each series ranked against the same date in every earlier year | [todays-records.ipynb](notebooks/todays-records/todays-records.ipynb) |
 | [A first look](https://www.kaggle.com/code/yasunorim/earth-vital-signs-a-first-look) | A tour of every file | [starter](notebooks/earth-vital-signs-starter.ipynb) |
 
-All four are re-run after every daily version, so their numbers and animations are always current.
+All four are re-run about once a week on the latest data, so their numbers and animations are at most about a week old.
 
 <p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/race.gif" alt="This year's year-to-date global temperature against the warmest year, week by week" width="640"></p>
 
