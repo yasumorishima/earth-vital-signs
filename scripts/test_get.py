@@ -219,5 +219,30 @@ for name, e, want in [
     good = build.transient(e) == want
     ok &= good
     print(("PASS" if good else "FAIL"), f"transient({name}) is {want}")
+
+# NCEI cross-check: a 404 means "not final yet" and walks back a day; nothing else is swallowed
+def ncei(final_through, err=None):
+    asked = []
+    def fetch(url, dest):
+        asked.append(url)
+        if err is not None:
+            raise err
+        day = url.rsplit(".", 2)[1]
+        if day > final_through:
+            raise http(404)
+    try:
+        return str(build.ncei_final_day("2026-12-06", Path("unused"), fetch)), len(asked)
+    except urllib.error.HTTPError as e:
+        return f"HTTP{e.code}", len(asked)
+for name, args, want in [
+    ("final file 20 days back is used at once", ("20261116",), ("2026-11-16", 1)),
+    ("finals ending 22 days back (run #207) walk back to 11-14", ("20261114",), ("2026-11-14", 3)),
+    ("no final file within 34 days raises the 404", ("20261001",), ("HTTP404", 15)),
+    ("a 503 is raised, not walked past", ("20261116", http(503)), ("HTTP503", 1)),
+]:
+    got = ncei(*args)
+    good = got == want
+    ok &= good
+    print(("PASS" if good else "FAIL"), f"NCEI: {name} -> {got}")
 print("ALL PASS" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)
