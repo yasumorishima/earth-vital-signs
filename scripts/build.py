@@ -514,13 +514,37 @@ def add_anoms_and_ranks(df: pd.DataFrame, regions, ranked) -> pd.DataFrame:
     return df
 
 
+# NCEI names a day's file "<date>.nc" only once it is final; until then it is "<date>_preliminary.nc"
+# and the final name is 404. Finals usually trail by about two weeks, but on 2026-12-07 they stopped
+# at 11-14, 22 days before the last OISST day (run #207). So walk back from 20 days to the newest final file, up to 34.
+NCEI_FINAL_DAYS = (20, 34)
+
+
+def ncei_final_day(last, dest: Path, fetch=None):
+    """Download NCEI's newest final daily file 20..34 days before `last` and return its date.
+    A 404 means "not final yet" and moves one day back; any other error, or no final file in
+    the window, is raised."""
+    fetch = fetch or get
+    for back in range(NCEI_FINAL_DAYS[0], NCEI_FINAL_DAYS[1] + 1):
+        d = (pd.Timestamp(last) - pd.Timedelta(days=back)).date()
+        try:
+            fetch(NCEI_SST.format(ym=d.strftime("%Y%m"), ymd=d.strftime("%Y%m%d")), dest)
+        except urllib.error.HTTPError as e:
+            if e.code != 404 or back == NCEI_FINAL_DAYS[1]:
+                raise
+            continue
+        if back > NCEI_FINAL_DAYS[0]:
+            print(f"NCEI final files end {back} days before {pd.Timestamp(last).date()}; "
+                  f"cross-checking {d}", flush=True)
+        return d
+
+
 def sst_crosscheck(df: pd.DataFrame, tmp: Path) -> None:
     """The PSL yearly file and NCEI's per-day file are separate copies; a final (non-preliminary)
     day must give the same means, which checks the download and the averaging end to end."""
     import netCDF4
-    d = (df.date.max() - pd.Timedelta(days=20)).date()
     f = tmp / "ncei.nc"
-    get(NCEI_SST.format(ym=d.strftime("%Y%m"), ymd=d.strftime("%Y%m%d")), f)
+    d = ncei_final_day(df.date.max(), f)
     with netCDF4.Dataset(f) as ds:
         m = region_means(ds["sst"][0, 0, :, :], np.asarray(ds["lat"][:]), np.asarray(ds["lon"][:]))
     row = df.set_index("date").loc[pd.Timestamp(d)]
