@@ -34,29 +34,39 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 340
+    defaults:
+      run:
+        # bash -e as usual, plus a copy of each step's output for the source-alert issue
+        shell: bash scripts/ci_step.sh {0}
     steps:
       # The branch tip, not the triggering commit: a run queued behind another must see the data
       # that run committed, or it compares against stale history and its push is rejected.
-      - uses: actions/checkout@v4
+      - id: checkout
+        uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
           # enough history for `git log -- data/` to find the last data commit (named in the Kaggle notes)
           fetch-depth: 50
 
-      - uses: actions/setup-python@v5
+      - id: setup
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
 
-      - run: pip install -r requirements.txt
+      - id: pip
+        run: pip install -r requirements.txt
 
       - name: Test the downloader (404, dropped connections, file replaced mid-download)
+        id: test_get
         run: python scripts/test_get.py
 
       - name: Test the derived columns (pre-industrial offset, ENSO episodes, CPC table parser, forcing)
+        id: test_derived
         run: python scripts/test_derived.py
 
       - name: Test the source-alert issue logic
+        id: test_alert
         run: python scripts/source_alert.py --self-test
 
       # Gates run inside build.py; any failure exits non-zero before data/ is touched.
@@ -119,6 +129,7 @@ jobs:
           python scripts/kaggle_published.py yasunorim/earth-vital-signs-daily "$(git log -1 --format=%h -- data/ kaggle/dataset-metadata.json kaggle/settings.json)"
 
       - name: Publish Kaggle version
+        id: publish
         if: inputs.publish || steps.kaggle.outputs.behind == 'true'
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
@@ -135,6 +146,7 @@ jobs:
       # single commit that replaces the previous one, so daily images never pile up in history.
       # This runs last: a failure here cannot hold back the data or the Kaggle version.
       - name: Draw the README charts
+        id: charts
         if: steps.build.outputs.skipped != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -151,7 +163,8 @@ jobs:
 
       # Warnings (a stale source, a table kept from the last commit, exit 75) only show on the run
       # page. This keeps one `source-alert` issue in step: opened on the first warning, commented
-      # only when the set of warnings changes, closed by the first clean run. Runs after a failure too.
+      # only when the set of warnings changes, closed by the first clean run. Runs after a failure too,
+      # and then names the failed step, quotes its error lines and says whether it needs action.
       - name: Report warnings as an issue
         if: always()
         continue-on-error: true
@@ -159,5 +172,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           JOB_STATUS: ${{ job.status }}
           SKIPPED: ${{ steps.build.outputs.skipped }}
+          STEPS: ${{ toJSON(steps) }}
+          LOG_DIR: ${{ runner.temp }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python scripts/source_alert.py
