@@ -153,4 +153,8 @@ Anthropic「Building strong safety evaluations」(2026-11-13)の教訓を、こ�
 
 ### 2026-12-07 警告イシューに「対応が必要/放置でよい」とエラー行を載せた
 - 持ち主の提案(別リポジトリの Pages 向けに考えた仕組み)を、この repo に合う形で入れた。やり直しの部分はすでにある(build.py の通信やり直し約 12 分と、終了 75 の 48 時間猶予)ので、足したのは分類だけ。run #207 のイシューは「run が失敗した(ログで確認)」の1行しかなかった。
-- 仕組みは上のワークフローの項。確かめたこと:`--self-test` に 16 件を足した(run #207 の 404、ゲート FAIL、push の競合、GitHub 502、Kaggle 503/401、「500 rows」を 5xx と取り違えない、など)。gh を差し替えた手元の模擬で、run #207 の実ログから「Build and gate — データ取得元が想定外の応答【対応が必要】」とエラー行 `urllib.error.HTTPError: HTTP Error 404: Not Found` のイシューができること、ゲート FAIL の行が載ること、成功 run で何もしないことを見た。`ci_step.sh` は終了状態(1 と 75)をそのまま返し、`$GITHUB_OUTPUT` と `::warning::` も通ることを手元で確かめた。本番の run ではまだ確かめていない。
+- 仕組みは上のワークフローの項。確かめたこと:`--self-test` に 16 件を足した(run #207 の 404、ゲート FAIL、push の競合、GitHub 502、Kaggle 503/401、「500 rows」を 5xx と取り違えない、など)。gh を差し替えた手元の模擬で、run #207 の実ログから「Build and gate — データ取得元が想定外の応答【対応が必要】」とエラー行 `urllib.error.HTTPError: HTTP Error 404: Not Found` のイシューができること、ゲート FAIL の行が載ること、成功 run で何もしないことを見た。`ci_step.sh` は終了状態(1 と 75)をそのまま返し、`$GITHUB_OUTPUT` と `::warning::` も通ることを手元で確かめた。
+- 確認済み:12/8 03:11 UTC の run #208(PR #34・#35 後の最初の定期実行)は成功した。
+  - 全手順が `shell: /usr/bin/bash scripts/ci_step.sh {0}` で動いた。`behind=true` が `$GITHUB_OUTPUT` 経由で次の手順に渡り、v122(Data through 2026-12-06)を公開した。テスト中の `::warning::` も注釈として出た。
+  - NCEI 照合は「NCEI final files end 22 days before 2026-12-06; cross-checking 2026-11-14」と出し、11 地域すべて PASS。
+  - 「Report warnings as an issue」は `alerts: []` `action: close` で、run #207 のイシュー #33 を閉じた。
