@@ -4,8 +4,8 @@
     "last_date": "2026-12-14"
   },
   "co2_daily_mauna_loa": {
-    "rows": 16056,
-    "last_date": "2026-12-13"
+    "rows": 16057,
+    "last_date": "2026-12-14"
   },
   "greenhouse_gases_monthly": {
     "rows": 2572,
@@ -24,8 +24,8 @@
     "last_date": "2026-10-01"
   },
   "atmosphere_indices_daily": {
-    "rows": 28105,
-    "last_date": "2026-12-12"
+    "rows": 28106,
+    "last_date": "2026-12-13"
   },
   "climate_drivers_monthly": {
     "rows": 2075,
