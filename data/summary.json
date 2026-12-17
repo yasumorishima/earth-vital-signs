@@ -1,7 +1,7 @@
 {
   "sea_ice_extent_daily": {
-    "rows": 47796,
-    "last_date": "2026-12-15"
+    "rows": 47799,
+    "last_date": "2026-12-16"
   },
   "co2_daily_mauna_loa": {
     "rows": 16058,
