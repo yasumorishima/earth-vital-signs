@@ -220,8 +220,10 @@ for name, e, want in [
     ok &= good
     print(("PASS" if good else "FAIL"), f"transient({name}) is {want}")
 
-# NCEI cross-check: a 404 means "not final yet" and walks back a day; nothing else is swallowed
-def ncei(final_through, err=None):
+# NCEI cross-check: a 404 means "not final yet" and a file stamped after the table's last day ended may be
+# missing from PSL's copy; both walk back a day, and nothing else is swallowed
+OLD, BATCH = "Sun, 13 Dec 2026 20:15:30 GMT", "Mon, 21 Dec 2026 21:15:31 GMT"
+def ncei(final_through, err=None, last="2026-12-06", stamp=lambda day: "Sun, 06 Dec 2026 05:15:46 GMT"):
     asked = []
     def fetch(url, dest):
         asked.append(url)
@@ -230,15 +232,23 @@ def ncei(final_through, err=None):
         day = url.rsplit(".", 2)[1]
         if day > final_through:
             raise http(404)
+        return stamp(day)
     try:
-        return str(build.ncei_final_day("2026-12-06", Path("unused"), fetch)), len(asked)
+        return str(build.ncei_final_day(last, Path("unused"), fetch)), len(asked)
     except urllib.error.HTTPError as e:
         return f"HTTP{e.code}", len(asked)
+    except ValueError:
+        return "ValueError", len(asked)
+batch = lambda day: BATCH if day >= "20261129" else OLD
 for name, args, want in [
     ("final file 20 days back is used at once", ("20261116",), ("2026-11-16", 1)),
     ("finals ending 22 days back (run #207) walk back to 11-14", ("20261114",), ("2026-11-14", 3)),
     ("no final file within 34 days raises the 404", ("20261001",), ("HTTP404", 15)),
     ("a 503 is raised, not walked past", ("20261116", http(503)), ("HTTP503", 1)),
+    ("finals written after PSL's copy (run #250) walk back to 11-28", ("20261203", None, "2026-12-20", batch), ("2026-11-28", 3)),
+    ("the same finals are used once the table ends a day later", ("20261203", None, "2026-12-21", batch), ("2026-12-01", 1)),
+    ("a stamp at the very end of the last day is too late", ("20261130", None, "2026-12-20", lambda d: "Mon, 21 Dec 2026 00:00:00 GMT"), ("ValueError", 15)),
+    ("a file without Last-Modified is an error", ("20261130", None, "2026-12-20", lambda d: None), ("ValueError", 1)),
 ]:
     got = ncei(*args)
     good = got == want
