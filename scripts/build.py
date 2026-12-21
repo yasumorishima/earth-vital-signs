@@ -24,6 +24,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import numpy as np
@@ -106,8 +107,9 @@ def transient(e: BaseException) -> bool:
     return isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError)) or _refused(e)
 
 
-def get(url: str, dest: Path | None = None, tries: int = 4) -> bytes | None:
-    """Small files are returned as bytes. Large files go to dest and are resumed with HTTP Range:
+def get(url: str, dest: Path | None = None, tries: int = 4) -> bytes | str | None:
+    """Small files are returned as bytes. Large files go to dest and are resumed with HTTP Range
+    (the return value is then their Last-Modified):
     the PSL server closes each connection after roughly 11 MB, so a 356 MB year arrives in pieces.
     The file must end at exactly the advertised length or this raises."""
     if dest is None:
@@ -138,7 +140,7 @@ def get(url: str, dest: Path | None = None, tries: int = 4) -> bytes | None:
     while True:
         have = dest.stat().st_size
         if total is not None and have == total:
-            return None
+            return first_lm
         if total is not None and have > total:
             raise OSError(f"{url}: got {have} bytes, more than {total}")
         hdr = {"User-Agent": UA}
@@ -517,26 +519,38 @@ def add_anoms_and_ranks(df: pd.DataFrame, regions, ranked) -> pd.DataFrame:
 # NCEI names a day's file "<date>.nc" only once it is final; until then it is "<date>_preliminary.nc"
 # and the final name is 404. Finals usually trail by about two weeks, but on 2026-12-07 they stopped
 # at 11-14, 22 days before the last OISST day (run #207). So walk back from 20 days to the newest final file, up to 34.
+# A final file is only comparable if PSL's copy was made after it: on 2026-12-21 NCEI finalised 11-29..12-03
+# at 21:15 UTC, PSL's file dated from 17:30, and those days still held the preliminary values (run #250).
+# A PSL file that contains day `last` was written after that day ended, so a final file stamped
+# before then is in it. Later-stamped ones are walked past; the 0.005 C limit is unchanged.
 NCEI_FINAL_DAYS = (20, 34)
 
 
 def ncei_final_day(last, dest: Path, fetch=None):
-    """Download NCEI's newest final daily file 20..34 days before `last` and return its date.
-    A 404 means "not final yet" and moves one day back; any other error, or no final file in
-    the window, is raised."""
+    """Download the newest NCEI final daily file 20..34 days before `last` that was written before
+    `last` ended, and return its date. A 404 ("not final yet") or a later Last-Modified moves one
+    day back; any other error, or no usable file in the window, is raised."""
     fetch = fetch or get
+    copied_after = pd.Timestamp(last).normalize().tz_localize("UTC") + pd.Timedelta(days=1)
     for back in range(NCEI_FINAL_DAYS[0], NCEI_FINAL_DAYS[1] + 1):
         d = (pd.Timestamp(last) - pd.Timedelta(days=back)).date()
         try:
-            fetch(NCEI_SST.format(ym=d.strftime("%Y%m"), ymd=d.strftime("%Y%m%d")), dest)
+            lm = fetch(NCEI_SST.format(ym=d.strftime("%Y%m"), ymd=d.strftime("%Y%m%d")), dest)
         except urllib.error.HTTPError as e:
             if e.code != 404 or back == NCEI_FINAL_DAYS[1]:
                 raise
             continue
+        if not lm:
+            raise ValueError(f"NCEI final file {d}: no Last-Modified, cannot tell whether PSL's copy has it")
+        if pd.Timestamp(parsedate_to_datetime(lm)) >= copied_after:
+            print(f"NCEI final file {d} was written {lm}, possibly after PSL's copy; one day back", flush=True)
+            continue
         if back > NCEI_FINAL_DAYS[0]:
-            print(f"NCEI final files end {back} days before {pd.Timestamp(last).date()}; "
-                  f"cross-checking {d}", flush=True)
+            print(f"NCEI final files usable for a table ending {pd.Timestamp(last).date()} end {back} days "
+                  f"before it; cross-checking {d}", flush=True)
         return d
+    raise ValueError(f"no NCEI final file {NCEI_FINAL_DAYS[0]}..{NCEI_FINAL_DAYS[1]} days before "
+                     f"{pd.Timestamp(last).date()} was written before that day ended")
 
 
 def sst_crosscheck(df: pd.DataFrame, tmp: Path) -> None:
