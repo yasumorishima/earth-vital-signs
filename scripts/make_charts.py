@@ -25,6 +25,7 @@ from matplotlib.animation import FuncAnimation, PillowWriter  # noqa: E402
 from matplotlib.collections import PolyCollection  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
+from matplotlib.patheffects import withStroke  # noqa: E402
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 GREY, RED, BLACK, BLUE = "#c4c4c4", "#d62728", "#222222", "#1f77b4"
@@ -345,7 +346,7 @@ def tower_gif(out: Path) -> None:
     keep = ~np.isnan(tone)
     quads, tone = quads[keep], tone[keep]
     ramp = LinearSegmentedColormap.from_list("t", ["#1f6fb5", "#74bfd0", "#f4ecd4", "#f58b5b", "#d41f3a"])
-    rgb = ramp(np.interp(tone, [-0.2, 0.75, 1.8], [0, 0.5, 1]))[:, :3]
+    rgb = ramp(np.interp(tone, [-0.2, 0.8, 2.2], [0, 0.5, 1]))[:, :3]
     normal = np.cross(quads[:, 2] - quads[:, 0], quads[:, 3] - quads[:, 1])
     normal /= np.linalg.norm(normal, axis=1, keepdims=True)
     centre = quads.mean(axis=1)
@@ -371,13 +372,15 @@ def tower_gif(out: Path) -> None:
     (limit_line,) = ax.plot([], [], color="#222222", lw=1.2, ls="--")
     (newest_line,) = ax.plot([], [], color="#222222", lw=2.4)
     rim = place(2.6, n - 1, np.arange(12) * 52 / 12 + 2)
-    months = [ax.text(0, 0, m, ha="center", va="center", fontsize=9) for m in MONTHS[1]]
+    months = [ax.text(0, 0, m, ha="center", va="center", fontsize=11, zorder=5,
+                      path_effects=[withStroke(linewidth=3, foreground="white")]) for m in MONTHS[1]]
     for y in range(int(np.ceil(years[0] / 20)) * 20, years[-1] + 1, 20):
         z = ((y - years[0]) / n - 0.5) * height * np.cos(tilt)
-        ax.text(1.97, z, str(y), ha="right", va="center", fontsize=10, color="#666666")
+        ax.text(1.97, z, str(y), ha="right", va="center", fontsize=11, color="#555555")
     fig.text(0.5, 0.95, "Global temperature above 1850-1900, week by week", ha="center", fontsize=13)
-    fig.text(0.02, 0.05, f"solid line: {years[-1]}\ndashed: +1.5 °C", ha="left", fontsize=9, color="#222222")
-    fig.text(0.99, 0.01, f"ERA5 via Copernicus · {SOURCE}", ha="right", fontsize=7, color="#777777")
+    fig.text(0.02, 0.025, f"wider and redder = warmer\nblack line: {years[-1]} so far\ndashed: +1.5 °C", ha="left", fontsize=11,
+             color="#222222")
+    fig.text(0.99, 0.01, f"ERA5 via Copernicus · {SOURCE}", ha="right", fontsize=8.5, color="#777777")
 
     def frame(turn):
         x, y, _ = project(quads, turn)
@@ -394,11 +397,11 @@ def tower_gif(out: Path) -> None:
         mx, my, away = project(rim, turn)
         for t, a, b, far in zip(months, mx, my, away - away.mean()):
             t.set_position((a, b))
-            t.set_color("#bbbbbb" if far > 0.4 else "#444444")
+            t.set_color("#767676" if far > 0.4 else "#222222")
         return []
 
     FuncAnimation(fig, frame, frames=np.linspace(0, 2 * np.pi, 72, endpoint=False), blit=False).save(
-        out / "tower.gif", writer=PillowWriter(fps=10), dpi=64)
+        out / "tower.gif", writer=PillowWriter(fps=10), dpi=80)
     plt.close(fig)
 
 

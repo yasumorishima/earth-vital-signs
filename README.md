@@ -16,6 +16,12 @@
 
 Each loop is one year, January at the top, going round like a clock. The further out the line, the warmer that month was compared with 1850-1900, before industry took off. The early years (dark blue) stay near the middle; recent years (yellow) push past the dashed **+1.5 °C** circle and touch **+2.0 °C**. A single month above 1.5 °C is not the Paris Agreement limit, which is about warming averaged over some 20 years, but the direction is clear.
 
+The same temperatures in 3D, week by week:
+
+<p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/tower.gif" alt="A turning 3D tower of weekly global temperature since 1940, one ring per year, narrow and blue at the bottom, wide and red at the top" width="420"></p>
+
+Each ring is again one year, now stacked with 1940 at the bottom and this year on top. The wider and redder the ring, the warmer the week. The black line is this year so far, with a gap for the weeks still to come; the dashed ring is **+1.5 °C**.
+
 ### 2. Will this year be the hottest ever measured?
 
 <p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/race.gif" alt="This year's average temperature so far, racing the warmest year on record week by week" width="640"></p>
