@@ -24,7 +24,7 @@ Daily climate records have two clocks in them: the season and the year. A flat c
 3. **An El Niño landscape.** The tropical Pacific by year and season, where every El Niño is a ridge.
 4. **The path of the climate.** CO2, temperature and Arctic sea ice as one line through space.
 
-**Drag to turn, scroll to zoom, hover to read a value.** The numbers printed under the headings are computed when the notebook runs (Copy & Edit and run it for the latest data). Build code and checks: https://github.com/yasumorishima/earth-vital-signs
+**Drag to turn, scroll or pinch to zoom, hover to read a value.** The numbers printed under the headings are computed when the notebook runs (Copy & Edit and run it for the latest data). Build code and checks: https://github.com/yasumorishima/earth-vital-signs
 """)
 
 code("""
@@ -32,7 +32,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+import plotly.io as pio
 from plotly.subplots import make_subplots
+
+if Path("/kaggle/input").exists():
+    pio.renderers.default = "kaggle"   # Plotly picks its Colab output here, which stays blank on a Kaggle page
 
 found = sorted(Path("/kaggle/input").glob("**/air_temperature_daily.csv")) + [
     p / "air_temperature_daily.csv" for p in (Path("../../data"), Path("../data"), Path("data"))]
@@ -66,16 +70,19 @@ def ring(value, year, week, base, scale):
     return r * np.sin(a), r * np.cos(a), np.asarray(year) + np.asarray(week) / 52
 
 
-def tower(shape, colour, base, scale, cmin, cmax, unit, **surface):
+def tower(shape, colour, base, scale, cmin, cmax, unit, diff=None, **surface):
     \"\"\"One turning surface: `shape` sets the radius, `colour` the colour.\"\"\"
     years, weeks = shape.index.to_numpy()[:, None], np.arange(53)[None, :]
     x, y, z = ring(shape.to_numpy(), years, weeks, base, scale)
     z = np.broadcast_to(z, x.shape)
-    start = pd.to_datetime(shape.index.astype(str) + "-01-01")
-    text = [[f"{s + pd.Timedelta(days=7 * w):%d %b %Y}<br>{v:.2f} {unit}" for w, v in enumerate(row)]
-            for s, row in zip(start, shape.to_numpy())]
+    text = np.full(shape.shape, "", dtype=object)
+    for i, j in np.ndindex(shape.shape):
+        year, w = shape.index[i] + j // 52, j % 52   # column 52 is the next year's first week
+        text[i, j] = f"Week of {pd.Timestamp(year, 1, 1) + pd.Timedelta(days=7 * w):%d %b %Y}<br>{shape.iat[i, j]:.2f} {unit}"
+        if diff is not None:
+            text[i, j] += f"<br>{diff.iat[i, j]:+.2f} vs normal"
     return go.Surface(x=x, y=y, z=z, surfacecolor=colour.to_numpy(), colorscale=WARM, cmin=cmin, cmax=cmax,
-                      text=text, hoverinfo="text", connectgaps=False,
+                      text=text.astype(str), hoverinfo="text", connectgaps=False,
                       lighting=dict(ambient=0.88, diffuse=0.3, specular=0.03), **surface)
 
 
@@ -85,12 +92,28 @@ def month_labels(radius, year):
                         textfont=dict(size=12, color="#555"), hoverinfo="skip", showlegend=False)
 
 
+def year_labels(radius, years):
+    \"\"\"Years written beside the tower: axis labels fall outside a narrow figure.\"\"\"
+    k = -radius / np.sqrt(2)   # left of the tower as it first appears (a negative radius: right)
+    return go.Scatter3d(x=np.full(len(years), k), y=np.full(len(years), k), z=years, mode="text", text=[str(y) for y in years],
+                        textfont=dict(size=12, color="#222"), hoverinfo="skip", showlegend=False)
+
+
+def bar(title, **kw):
+    \"\"\"A colour bar under the figure, so that a phone keeps the full width for the shape.\"\"\"
+    return dict(title=dict(text=title, side="top"), orientation="h", x=0.5, y=0, yanchor="top", len=0.8, thickness=12, **kw)
+
+
+def title(text):
+    return dict(text=text, x=0.02, y=0.98, yanchor="top", font=dict(size=15))
+
+
 HIDE = dict(visible=False)
-def scene(limit, zmin, zmax):
+def scene(limit, zmin, zmax, far=1.0):
     return dict(xaxis=dict(range=[-limit, limit], **HIDE), yaxis=dict(range=[-limit, limit], **HIDE),
-                zaxis=dict(title="", range=[zmin, zmax], showbackground=False, gridcolor="#ddd", nticks=8),
+                zaxis=dict(title="", range=[zmin, zmax], showbackground=False, gridcolor="#ddd", nticks=8, showticklabels=False),
                 aspectmode="manual", aspectratio=dict(x=1, y=1, z=1.15),
-                camera=dict(eye=dict(x=1.35, y=-1.35, z=0.75)))
+                camera=dict(eye=dict(x=1.35 * far, y=-1.35 * far, z=0.75 * far)))
 
 
 print("air to", air.date.max().date(), "| sea ice to", ice.date.max().date(), "| sst to", sst.date.max().date())
@@ -99,7 +122,7 @@ print("air to", air.date.max().date(), "| sea ice to", ice.date.max().date(), "|
 md("""
 ## 1. The temperature tower
 
-Each ring is one year, January to December, going round like a clock. The distance from the centre is the global mean air temperature **above the 1850-1900 level** (ERA5, weekly means), so a warmer week pushes the wall outwards. The black line is the latest year and the dashed ring marks **+1.5 °C**.
+Each ring is one year, January to December, going round like a clock. The distance from the centre is the global mean air temperature **above the 1850-1900 level** (ERA5, weekly means), so a warmer week pushes the wall outwards (the centre line itself stands for -1 °C). The black line is the latest year and the dashed ring marks **+1.5 °C**.
 
 A week, or even a year, outside the dashed ring is not a breach of the Paris Agreement, which is about warming averaged over some 20 years.
 """)
@@ -111,15 +134,16 @@ last = int(T.index[-1])
 top = np.arange(53)
 
 fig = go.Figure(tower(T, T, BASE, SCALE, -0.2, 1.8, "°C above 1850-1900",
-                      colorbar=dict(title="°C", len=0.6, thickness=14)))
+                      colorbar=bar("°C above 1850-1900")))
 x, y, z = ring(T.loc[last], last, top, BASE, SCALE)
 fig.add_scatter3d(x=x, y=y, z=z, mode="lines", line=dict(color="black", width=7), name=str(last), hoverinfo="skip")
 x, y, z = ring(np.full(53, 1.5), last, top, BASE, SCALE)
 fig.add_scatter3d(x=x, y=y, z=z, mode="lines", line=dict(color="black", width=4, dash="dash"), name="+1.5 °C",
                   hoverinfo="skip")
 fig.add_trace(month_labels(3.6, last + 1))
-fig.update_layout(title="Global air temperature, 1940 to today: wider is warmer", height=760, scene=scene(3.7, 1940, last + 2),
-                  margin=dict(l=0, r=0, t=50, b=0), legend=dict(x=0, y=0.95))
+fig.add_trace(year_labels(2.9, list(range(1940, last, 20))))
+fig.update_layout(title=title("Global air temperature, 1940 to today:<br>wider is warmer"), height=680,
+                  scene=scene(3.7, 1940, last + 2, far=1.15), margin=dict(l=0, r=0, t=60, b=70), legend=dict(x=0, y=1))
 fig.show()
 
 d = air.dropna(subset=["global_2t_anom_preindustrial"])
@@ -146,20 +170,21 @@ for col, hemi in enumerate(("north", "south"), start=1):
     h = ice[ice.hemisphere == hemi]
     E, A = weekly(h, "extent_mkm2"), weekly(h, "extent_anom_1991_2020_mkm2")
     # the colour scale is reversed, so that less ice is red
-    fig.add_trace(tower(E, -A, 0.0, 1.0, -2.4, 2.4, "million km²", showscale=col == 2,
-                        colorbar=dict(title="vs normal<br>(million km²)", len=0.6, thickness=14,
-                                      tickvals=[-2, -1, 0, 1, 2], ticktext=["+2", "+1", "0", "-1", "-2"])), 1, col)
+    fig.add_trace(tower(E, -A, 0.0, 1.0, -2.4, 2.4, "million km²", diff=A, showscale=col == 2,
+                        colorbar=bar("Difference from normal (million km²)", tickvals=[-2, -1, 0, 1, 2],
+                                     ticktext=["+2", "+1", "0", "-1", "-2"])), 1, col)
     y1 = int(E.index[-1])
     x, y, z = ring(E.loc[y1], y1, np.arange(53), 0.0, 1.0)
     fig.add_trace(go.Scatter3d(x=x, y=y, z=z, mode="lines", line=dict(color="black", width=6), name=str(y1),
                                hoverinfo="skip", showlegend=col == 1), 1, col)
     fig.add_trace(month_labels(22, y1 + 1), 1, col)
+    fig.add_trace(year_labels(20.5 if col == 1 else -20.5, list(range(1980, y1, 10))), 1, col)
     full = h[h.date.dt.year.between(1979, y1 - 1)].groupby(h.date.dt.year).extent_anom_1991_2020_mkm2.mean()
     name = {"north": "Arctic", "south": "Antarctic"}[hemi]
     print(f"{name}: mean difference from normal, first 10 full years {full.iloc[:10].mean():+.2f}, "
           f"last 10 {full.iloc[-10:].mean():+.2f} million km2; least ice in {full.idxmin()} ({full.min():+.2f})")
-fig.update_layout(title="Sea ice since 1978: wider is more ice", height=680, scene=scene(23, 1978, y1 + 2),
-                  scene2=scene(23, 1978, y1 + 2), margin=dict(l=0, r=0, t=80, b=0), legend=dict(x=0, y=0.95))
+fig.update_layout(title=title("Sea ice since 1978:<br>wider is more ice"), height=600, scene=scene(23, 1978, y1 + 2, far=1.7),
+                  scene2=scene(23, 1978, y1 + 2, far=1.7), margin=dict(l=0, r=0, t=90, b=70), legend=dict(x=0, y=1))
 fig.show()
 """)
 
@@ -174,20 +199,20 @@ These are weekly values against a fixed normal. NOAA's official event definition
 code("""
 N = weekly(sst, "nino34_5n_5s_170w_120w_anom_1991_2020").drop(columns=52)
 start = pd.to_datetime(N.index.astype(str) + "-01-01")
-text = [[f"{s + pd.Timedelta(days=7 * w):%d %b %Y}<br>{v:+.2f} °C" for w, v in enumerate(row)]
+text = [[f"Week of {s + pd.Timedelta(days=7 * w):%d %b %Y}<br>{v:+.2f} °C" for w, v in enumerate(row)]
         for s, row in zip(start, N.to_numpy())]
-fig = go.Figure(go.Surface(x=np.arange(52), y=N.index, z=N, colorscale=WARM, cmin=-3, cmax=3, text=text, hoverinfo="text",
-                           colorbar=dict(title="°C", len=0.6, thickness=14),
+fig = go.Figure(go.Surface(x=np.arange(52), y=N.index, z=N, colorscale=WARM, cmin=-3, cmax=3, text=np.array(text), hoverinfo="text",
+                           colorbar=bar("°C above or below normal"),
                            lighting=dict(ambient=0.85, diffuse=0.35, specular=0.03)))
 y1 = int(N.index[-1])
 fig.add_scatter3d(x=np.arange(52), y=np.full(52, y1), z=N.loc[y1], mode="lines", line=dict(color="black", width=7),
                   name=str(y1), hoverinfo="skip")
-fig.update_layout(title="Niño 3.4 sea surface temperature against normal: ridges are El Niño", height=720, showlegend=True,
+fig.update_layout(title=title("Niño 3.4 sea surface temperature against normal:<br>ridges are El Niño"), height=640, showlegend=True,
                   scene=dict(xaxis=dict(title="", tickvals=[2 + 52 / 12 * k for k in range(0, 12, 2)], ticktext=MONTHS[::2]),
                              yaxis=dict(title="", autorange="reversed"), zaxis=dict(title="°C vs normal"),
                              aspectmode="manual", aspectratio=dict(x=1.1, y=1.6, z=0.5),
-                             camera=dict(eye=dict(x=-0.65, y=-2.05, z=1.35))),
-                  margin=dict(l=0, r=0, t=50, b=0), legend=dict(x=0, y=0.95))
+                             camera=dict(eye=dict(x=-0.88, y=-2.75, z=1.8))),
+                  margin=dict(l=0, r=0, t=60, b=70), legend=dict(x=0, y=1))
 fig.show()
 
 peak = N.stack().groupby(level=0).max().nlargest(6)
@@ -209,17 +234,17 @@ when = P.index.year + (P.index.month - 1) / 12
 
 fig = go.Figure(go.Scatter3d(x=P.co2, y=P.temp, z=P.ice, mode="lines+markers",
                              marker=dict(size=3.5, color=when, colorscale="Viridis",
-                                         colorbar=dict(title="Year", len=0.6, thickness=14, tickformat="d")),
+                                         colorbar=bar("Year", tickformat="d")),
                              line=dict(color="#999", width=3), showlegend=False, hoverinfo="text",
                              text=[f"12 months to {t:%b %Y}<br>CO2 {r.co2:.1f} ppm<br>{r.temp:+.2f} °C<br>"
                                    f"Arctic ice {r.ice:+.2f} million km²" for t, r in P.iterrows()]))
 ends = P.iloc[[0, -1]]
 fig.add_scatter3d(x=ends.co2, y=ends.temp, z=ends.ice, mode="markers+text", marker=dict(size=7, color="black"),
                   text=[f"{t:%b %Y}" for t in ends.index], textposition="top center", showlegend=False, hoverinfo="skip")
-fig.update_layout(title="CO2, temperature and Arctic sea ice as one path", height=720,
+fig.update_layout(title=title("CO2, temperature and Arctic sea ice<br>as one path"), height=640,
                   scene=dict(xaxis_title="CO2 (ppm)", yaxis_title="°C above 1850-1900", zaxis_title="Arctic ice vs normal (million km²)",
-                             camera=dict(eye=dict(x=1.5, y=-1.6, z=0.7))),
-                  margin=dict(l=0, r=0, t=50, b=0))
+                             aspectmode="cube", camera=dict(eye=dict(x=2.25, y=-2.4, z=1.05))),
+                  margin=dict(l=0, r=0, t=60, b=70))
 fig.show()
 a, b = P.iloc[0], P.iloc[-1]
 print(f"From the 12 months to {P.index[0]:%b %Y} to the 12 months to {P.index[-1]:%b %Y}: CO2 {b.co2 - a.co2:+.0f} ppm, "
@@ -230,6 +255,7 @@ md("""
 ## Notes
 
 - Weeks are counted from 1 January; the 52nd takes the last 8 or 9 days of the year. The latest year stops at its last week with at least 3 days.
+- Colours stop at the ends of their scales, so weeks beyond them all show the same red or blue.
 - A tower's surface also joins neighbouring years. Between two rings it is an interpolation, not a measurement.
 - 3D is good for the overall shape and poor for reading exact values: near things look larger, and the front hides the back. Use the hover text, or the flat charts in the other notebooks, for numbers.
 - The most recent days of ERA5 and about the last three weeks of sea surface temperature are preliminary and may change.
@@ -245,7 +271,7 @@ out.mkdir(parents=True, exist_ok=True)
 meta = {
     "id": "yasunorim/climate-in-3d-towers-you-can-turn",
     "title": "Climate in 3D: towers you can turn",
-    "code_file": "climate-3d.ipynb", "language": "python", "kernel_type": "notebook", "is_private": True,
+    "code_file": "climate-3d.ipynb", "language": "python", "kernel_type": "notebook", "is_private": False,
     "enable_gpu": False, "enable_tpu": False, "enable_internet": False,
     "dataset_sources": ["yasunorim/earth-vital-signs-daily"], "competition_sources": [], "kernel_sources": [],
     "model_sources": [], "keywords": ["earth and nature", "environment", "time series analysis", "data visualization"],

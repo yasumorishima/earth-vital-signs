@@ -176,6 +176,8 @@ Anthropic「Building strong safety evaluations」(2026-11-13)の教訓を、こ�
 - 持ち主の提案。生成は `scripts/make_3d_notebook.py`、成果物は `notebooks/climate-3d/`。Plotly なので、見る人がドラッグで回せる。
 - 中身:1. 気温の塔(1 年 1 周、半径=1850-1900 との差)、2. 北極と南極の海氷の塔(半径=面積、色=平年差)、3. Niño 3.4 の年×季節の地形、4. CO2・気温・北極の海氷の 12 か月平均を 1 本の線にした軌跡。数値は実行時に計算し、本文には書かない。
 - 確かめたこと:手元で Plotly 7.2.0 と 5.24.1 の両方で最後まで動き、4 図を画像で見た。Kaggle へは非公開(`is_private: true`)で 1 回だけ送り、COMPLETE(ログにエラーなし、数値は手元と同じ)。公開は持ち主が Kaggle の画面で行う(再実行は要らない)。README の表には、公開されてから足す。
+- **2026-12-24 に Version 2 で公開**(持ち主の承認で、送り直しは 1 回だけ)。Version 1 は 4 図とも空白だった(`Plotly is not defined`)。Kaggle での出力が Plotly 5.24.1 の Colab 用の形になっていて(`google.colab` が読み込めるためと思われる)、require.js のある Kaggle のページでは描けない。`pio.renderers.default = "kaggle"` を指定して直した。
+- 画像への書き出しや単独の HTML では、この不具合は見つからない。Plotly のノートブックを送る前は、nbconvert の classic テンプレート(require.js 入り)の HTML を WebGL の出るブラウザで開く。`go.Surface` の `text` はリストのリストだと、触れたときに 1 文字しか出ない(numpy の 2 次元配列で渡す)。
 
 ## 一時ファイルの置き方（2026-12-20）
 
