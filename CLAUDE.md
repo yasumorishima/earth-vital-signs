@@ -8,7 +8,7 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 - `scripts/kaggle_published.py`: Kaggle 最新版の版メモ `(commit <sha>)` とリポジトリを比べ、`behind=true|false` を出す。
 - `scripts/make_charts.py`: README の図を描く。today.png(各指標の最新値と同じ暦日での順位を平易な言葉で並べたカード)、spiral.gif(温度スパイラル)、tower.gif(週ごとの気温を 1 年 1 周で積んだ、回る 3D の塔)、race.gif、sea_ice_year.gif(今年の海氷を週ごとに描く)、気温・海氷・海面水温・CO2 の PNG。ワークフローの最後のステップが `charts` ブランチに1コミットで force push し、README は raw.githubusercontent.com の `charts/` を参照する(main の履歴に画像をためないため)。
 - テスト(ネット不要、CI でも実行): `python scripts/test_get.py`、`python scripts/test_derived.py`。
-- `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。Kaggle 上のノートブックは 4 本(a first look、today's records、hottest year、El Nino)。一度送れば終わりで、再実行しない(2026-12-04 まではデータ公開のたびに再実行していた。a first look は 2026-12-02 に追加。`notebooks/` 直下の kernel-metadata.json がそれ)。`mutants_derived.py` はゲートの効き目検査(要ネット)。
+- `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。Kaggle 上のノートブックは 5 本(a first look、today's records、hottest year、El Nino、Climate in 3D)。一度送れば終わりで、再実行しない(2026-12-04 まではデータ公開のたびに再実行していた。a first look は 2026-12-02 に追加。`notebooks/` 直下の kernel-metadata.json がそれ)。`mutants_derived.py` はゲートの効き目検査(要ネット)。
 
 ## ワークフロー `.github/workflows/update.yml`
 - 定期実行は 06:17 / 13:47 / 21:23 UTC の1日3回。GitHub 側で数時間遅れることがよくある。
@@ -35,7 +35,7 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 ## 作業ルール
 - 返答は日本語。PR を作ってマージまでしてよい(squash)。
 - データを守るゲートや「失敗したら何も書かない」性質は弱めない。
-- コンペ以外のノートブック(このリポジトリの 4 本)は、一度 Kaggle に送ったら再実行しない。データが新しくなっても動かさない。Kaggle の CPU 枠はコンペのノートブックのもの。送り直すのは、持ち主が頼んだときだけ。
+- コンペ以外のノートブック(このリポジトリの 5 本)は、一度 Kaggle に送ったら再実行しない。データが新しくなっても動かさない。Kaggle の CPU 枠はコンペのノートブックのもの。送り直すのは、持ち主が頼んだときだけ。
 
 ## 経緯(2026-10)
 - 10/22〜27: kaggle 2.2.5 が出て警告行で jq が壊れ、公開が止まった(Kaggle は v42 のまま)。PR #3 で直した。
@@ -171,6 +171,11 @@ Anthropic「Building strong safety evaluations」(2026-11-13)の教訓を、こ�
 - 持ち主の希望「3D可視化とかもできればいいよね」。先に WebGL の試作(claude.ai の非公開ページ「気候の塔」、データは固定)を見せ、README には GIF を載せることにした。
 - `make_charts.py` の `tower_gif`:週平均(3 日以上ある週だけ)の産業革命前との差を、角度=季節、高さ=年、半径=値で置き、面を奥から順に塗る。3D 用のライブラリは足していない。72 コマ、約 2.2 MB、手元で約 12 秒。
 - README への掲載は、画像が `charts` ブランチにできてから別の PR で行う(先に載せると、次の定期実行まで画像が壊れて見えるため)。
+
+### 2026-12-23 ノートブック「Climate in 3D: towers you can turn」を足した
+- 持ち主の提案。生成は `scripts/make_3d_notebook.py`、成果物は `notebooks/climate-3d/`。Plotly なので、見る人がドラッグで回せる。
+- 中身:1. 気温の塔(1 年 1 周、半径=1850-1900 との差)、2. 北極と南極の海氷の塔(半径=面積、色=平年差)、3. Niño 3.4 の年×季節の地形、4. CO2・気温・北極の海氷の 12 か月平均を 1 本の線にした軌跡。数値は実行時に計算し、本文には書かない。
+- 確かめたこと:手元で Plotly 7.2.0 と 5.24.1 の両方で最後まで動き、4 図を画像で見た。Kaggle へは非公開(`is_private: true`)で 1 回だけ送り、COMPLETE。公開は持ち主が Kaggle の画面で行う(再実行は要らない)。README の表には、公開されてから足す。
 
 ## 一時ファイルの置き方（2026-12-20）
 
