@@ -3,7 +3,8 @@
 Usage: python scripts/make_charts.py <out_dir>
 
 Writes today.png (the latest value of each indicator in plain words), spiral.gif (monthly
-global temperature since 1940 as a spiral), race.gif (this year against the warmest year,
+global temperature since 1940 as a spiral), tower.gif (the same temperatures by week as a
+turning 3D tower, one ring per year), race.gif (this year against the warmest year,
 year-to-date), sea_ice_year.gif (this year's sea ice drawn week by week) and
 air_temperature.png, sea_ice.png, sst.png, co2.png. The workflow pushes them to the `charts` branch, which the
 README links to, so they follow the data without adding images to the history of main.
@@ -21,6 +22,8 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib import cm  # noqa: E402
 from matplotlib.animation import FuncAnimation, PillowWriter  # noqa: E402
+from matplotlib.collections import PolyCollection  # noqa: E402
+from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -317,6 +320,88 @@ def spiral_gif(out: Path) -> None:
     plt.close(fig)
 
 
+def tower_gif(out: Path) -> None:
+    """Weekly global temperature above 1850-1900 as a turning tower: one ring per year, newest on top,
+    wider where warmer. The surface is painted back to front, so it needs no 3D library."""
+    air = pd.read_csv(DATA / "air_temperature_daily.csv", parse_dates=["date"]).dropna(
+        subset=["global_2t_anom_preindustrial"])
+    week = ((air.date.dt.dayofyear - 1) // 7).clip(upper=51)
+    g = air.groupby([air.date.dt.year, week]).global_2t_anom_preindustrial
+    grid = g.mean().where(g.size() >= 3).unstack()  # year x week; a week needs 3 days
+    years, v = grid.index.to_numpy(), grid.to_numpy()
+    n = len(years)
+    v = np.column_stack([v, np.append(v[1:, 0], np.nan)])  # close each ring onto next year's first week
+    height = 2.7
+
+    def place(value, year_index, w):
+        """Radius grows with the value, height with time, the angle is the time of year."""
+        rad, a = 0.40 + 0.44 * np.asarray(value), 2 * np.pi * np.asarray(w) / 52
+        z = ((np.asarray(year_index) + np.asarray(w) / 52) / n - 0.5) * height
+        return np.stack(np.broadcast_arrays(rad * np.sin(a), rad * np.cos(a), z), axis=-1)
+
+    p = place(v, np.arange(n)[:, None], np.arange(53)[None, :])
+    quads = np.stack([p[:-1, :-1], p[:-1, 1:], p[1:, 1:], p[1:, :-1]], axis=2).reshape(-1, 4, 3)
+    tone = np.stack([v[:-1, :-1], v[:-1, 1:], v[1:, 1:], v[1:, :-1]], axis=2).reshape(-1, 4).mean(axis=1)
+    keep = ~np.isnan(tone)
+    quads, tone = quads[keep], tone[keep]
+    ramp = LinearSegmentedColormap.from_list("t", ["#1f6fb5", "#74bfd0", "#f4ecd4", "#f58b5b", "#d41f3a"])
+    rgb = ramp(np.interp(tone, [-0.2, 0.75, 1.8], [0, 0.5, 1]))[:, :3]
+    normal = np.cross(quads[:, 2] - quads[:, 0], quads[:, 3] - quads[:, 1])
+    normal /= np.linalg.norm(normal, axis=1, keepdims=True)
+    centre = quads.mean(axis=1)
+
+    tilt = np.deg2rad(20)
+
+    def project(q, turn):
+        """Orthographic view from `tilt` above the horizon: screen x, screen y, distance away."""
+        x = q[..., 0] * np.cos(turn) - q[..., 1] * np.sin(turn)
+        y = q[..., 0] * np.sin(turn) + q[..., 1] * np.cos(turn)
+        return x, q[..., 2] * np.cos(tilt) + y * np.sin(tilt), y * np.cos(tilt) - q[..., 2] * np.sin(tilt)
+
+    fig = plt.figure(figsize=(5.6, 6.0))
+    ax = fig.add_axes([0, 0.03, 1, 0.9])
+    ax.set_xlim(-2.0, 2.0)
+    ax.set_ylim(-1.75, 2.0)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    surface = PolyCollection([], linewidths=0.3)
+    ax.add_collection(surface)
+    newest = place(v[-1], n - 1, np.arange(53))
+    limit = place(1.5, n - 1, np.arange(53))
+    (limit_line,) = ax.plot([], [], color="#222222", lw=1.2, ls="--")
+    (newest_line,) = ax.plot([], [], color="#222222", lw=2.4)
+    rim = place(2.6, n - 1, np.arange(12) * 52 / 12 + 2)
+    months = [ax.text(0, 0, m, ha="center", va="center", fontsize=9) for m in MONTHS[1]]
+    for y in range(int(np.ceil(years[0] / 20)) * 20, years[-1] + 1, 20):
+        z = ((y - years[0]) / n - 0.5) * height * np.cos(tilt)
+        ax.text(1.97, z, str(y), ha="right", va="center", fontsize=10, color="#666666")
+    fig.text(0.5, 0.95, "Global temperature above 1850-1900, week by week", ha="center", fontsize=13)
+    fig.text(0.02, 0.05, f"solid line: {years[-1]}\ndashed: +1.5 °C", ha="left", fontsize=9, color="#222222")
+    fig.text(0.99, 0.01, f"ERA5 via Copernicus · {SOURCE}", ha="right", fontsize=7, color="#777777")
+
+    def frame(turn):
+        x, y, _ = project(quads, turn)
+        order = np.argsort(-project(centre, turn)[2])
+        nx, ny, away = project(normal, turn)
+        flip = np.where(away > 0, -1, 1)  # light the side that faces the viewer
+        light = 0.74 + 0.26 * np.clip(flip * (-0.45 * nx + 0.6 * ny - 0.66 * away), 0, 1)
+        face = (rgb * light[:, None])[order]
+        surface.set_verts(np.stack([x, y], axis=-1)[order])
+        surface.set_facecolor(face)
+        surface.set_edgecolor(face * 0.93)
+        for line, q in ((newest_line, newest), (limit_line, limit)):
+            line.set_data(*project(q, turn)[:2])
+        mx, my, away = project(rim, turn)
+        for t, a, b, far in zip(months, mx, my, away - away.mean()):
+            t.set_position((a, b))
+            t.set_color("#bbbbbb" if far > 0.4 else "#444444")
+        return []
+
+    FuncAnimation(fig, frame, frames=np.linspace(0, 2 * np.pi, 72, endpoint=False), blit=False).save(
+        out / "tower.gif", writer=PillowWriter(fps=10), dpi=64)
+    plt.close(fig)
+
+
 def sea_ice_gif(out: Path) -> None:
     """This year's Arctic and Antarctic sea ice drawn week by week over every year since 1979."""
     every = pd.read_csv(DATA / "sea_ice_extent_daily.csv", parse_dates=["date"])
@@ -364,7 +449,7 @@ def sea_ice_gif(out: Path) -> None:
 def main() -> None:
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    for draw in (today_card, spiral_gif, race_gif, sea_ice_gif, air_chart, sea_ice_chart, sst_chart, co2_chart):
+    for draw in (today_card, spiral_gif, tower_gif, race_gif, sea_ice_gif, air_chart, sea_ice_chart, sst_chart, co2_chart):
         draw(out)
     for p in sorted(out.iterdir()):
         print(f"{p.name}: {p.stat().st_size / 1e3:.0f} kB")
