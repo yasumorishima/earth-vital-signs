@@ -271,7 +271,7 @@ out.mkdir(parents=True, exist_ok=True)
 meta = {
     "id": "yasunorim/climate-in-3d-towers-you-can-turn",
     "title": "Climate in 3D: towers you can turn",
-    "code_file": "climate-3d.ipynb", "language": "python", "kernel_type": "notebook", "is_private": True,
+    "code_file": "climate-3d.ipynb", "language": "python", "kernel_type": "notebook", "is_private": False,
     "enable_gpu": False, "enable_tpu": False, "enable_internet": False,
     "dataset_sources": ["yasunorim/earth-vital-signs-daily"], "competition_sources": [], "kernel_sources": [],
     "model_sources": [], "keywords": ["earth and nature", "environment", "time series analysis", "data visualization"],

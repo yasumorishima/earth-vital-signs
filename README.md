@@ -75,6 +75,7 @@ The data is published on Kaggle as [**Earth Vital Signs - Daily Climate Indicato
 
 | Notebook | The question it answers |
 |---|---|
+| [Climate in 3D: towers you can turn](https://www.kaggle.com/code/yasunorim/climate-in-3d-towers-you-can-turn) | What do 87 years of warming, polar sea ice and El Niño look like as shapes you can turn? ([source](notebooks/climate-3d/climate-3d.ipynb)) |
 | [El Nino 2026: how strong, and how much warmer?](https://www.kaggle.com/code/yasunorim/el-nino-2026-how-strong-and-how-much-warmer) | How does the current El Niño compare with every one since 1950, and how much of the recent heat is El Niño? ([source](notebooks/el-nino/el-nino.ipynb)) |
 | [Will this year be the warmest?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-will-this-year-be-the-warmest) | Is this year on course for a record, and how many days went above 1.5 °C? ([source](notebooks/hottest-year/hottest-year.ipynb)) |
 | [Is today a climate record?](https://www.kaggle.com/code/yasunorim/earth-vital-signs-is-today-a-climate-record) | Where does the latest day rank against the same date in every earlier year? ([source](notebooks/todays-records/todays-records.ipynb)) |
