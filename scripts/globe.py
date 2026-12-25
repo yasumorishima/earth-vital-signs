@@ -22,9 +22,10 @@ import numpy as np
 import pandas as pd
 
 import build
+import web_pages
 from make_sst_normal import OUT as NORMAL, SCALE, URL, halve, terms, year_part
 
-OLD = "https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/globe.gif"
+OLD = "https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/"
 MAX_AGE = 14         # days a kept globe may lag the table before it needs action
 DAYS = 7
 SIZE, TILT = 400, 12  # globe diameter in pixels, degrees north the viewer looks down from
@@ -120,11 +121,11 @@ def screen(lat, lon, turn: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return x, y * np.cos(t) - z * np.sin(t), y * np.sin(t) + z * np.cos(t)
 
 
-def finer(x: np.ndarray) -> np.ndarray:
-    """Linear interpolation of a global map (rows south to north, columns from 0E) to FINER times the cells."""
+def finer(x: np.ndarray, by: int = FINER) -> np.ndarray:
+    """Linear interpolation of a global map (rows south to north, columns from 0E) to `by` times the cells."""
     for axis, wrap in ((0, False), (1, True)):
         n = x.shape[axis]
-        pos = (np.arange(n * FINER) + 0.5) / FINER - 0.5
+        pos = (np.arange(n * by) + 0.5) / by - 0.5
         lo = np.floor(pos).astype(int)
         part = (pos - lo).reshape((-1, 1) if axis == 0 else (1, -1))
         a, b = (lo % n, (lo + 1) % n) if wrap else (lo.clip(0, n - 1), (lo + 1).clip(0, n - 1))
@@ -132,17 +133,20 @@ def finer(x: np.ndarray) -> np.ndarray:
     return x
 
 
-def smooth_map(anom: np.ndarray, ice: np.ndarray) -> np.ndarray:
-    """The coloured map at the finer grid. Sea values are first carried a few cells inland, so that
-    smoothing at a coast does not mix in land."""
-    sea = ~np.isnan(anom)
+def inland(anom: np.ndarray) -> np.ndarray:
+    """Sea values carried a few cells inland, so that smoothing at a coast does not mix in land."""
     full = anom.copy()
     for _ in range(4):
         near = np.stack([np.roll(full, s, ax) for s, ax in ((1, 0), (-1, 0), (1, 1), (-1, 1))])
         n = (~np.isnan(near)).sum(axis=0)
         full = np.where(np.isnan(full) & (n > 0), np.nansum(near, axis=0) / np.maximum(n, 1), full)
-    a = finer(np.nan_to_num(full))
-    a[finer(sea.astype(float)) < 0.5] = np.nan
+    return np.nan_to_num(full)
+
+
+def smooth_map(anom: np.ndarray, ice: np.ndarray) -> np.ndarray:
+    """The coloured map at the finer grid."""
+    a = finer(inland(anom))
+    a[finer((~np.isnan(anom)).astype(float)) < 0.5] = np.nan
     return paint(a, finer(np.nan_to_num(ice)))
 
 
@@ -232,14 +236,22 @@ def keep_old(path: Path, day: pd.Timestamp, get=fetch) -> str:
     """Keep the globe that is on the charts branch. Returns the message for the source-alert issue."""
     from PIL import Image
     try:
-        raw = get(OLD)
+        raw = get(OLD + "globe.gif")
         old = pd.Timestamp(Image.open(io.BytesIO(raw)).info["comment"].decode())
     except Exception as e:
         print(f"no earlier globe.gif: {e}", flush=True)
         return "globe.gif(README の地球儀)を描けず、前の絵も取れなかった【対応が必要】"
     path.write_bytes(raw)
+    try:  # the page that can be turned by hand shows the same days as the picture
+        page = {name: get(OLD + name) for name in ("grid.png", "globe.json")}
+        for name, body in page.items():
+            (path.parent / name).write_bytes(body)
+    except Exception as e:
+        print(f"no earlier globe page data: {e}", flush=True)
+        page = None
     late = "【対応が必要】" if (day - old).days > MAX_AGE else ""
-    return f"globe.gif(README の地球儀)を描けず、前の絵({old:%Y-%m-%d})を残した{late}"
+    gone = "" if page else "。回せる地球儀のページは、次に描けるまで表示できない"
+    return f"globe.gif(README の地球儀)を描けず、前の絵({old:%Y-%m-%d})を残した{gone}{late}"
 
 
 def globe_gif(out: Path, data: Path, get=fetch) -> None:
@@ -248,6 +260,7 @@ def globe_gif(out: Path, data: Path, get=fetch) -> None:
     day = rows.date.iloc[-1]
     try:
         anom, ice = week_map(rows, get)
+        web_pages.globe_data(out, table, rows, anom, ice)
         save(render(anom, ice, day), day, out / "globe.gif")
     except Exception as e:  # the other charts must still be pushed
         print(f"globe.gif: {type(e).__name__}: {e}", flush=True)

@@ -33,6 +33,8 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    outputs:
+      site: ${{ steps.pages_pack.outcome == 'success' }}
     timeout-minutes: 340
     defaults:
       run:
@@ -167,6 +169,22 @@ jobs:
           git commit -qm "charts: data through $(jq -r '.sst_daily.last_date' ../data/summary.json)"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" charts
 
+      # The same files as a website: the pages of web/ that turn by hand need JavaScript, which a README
+      # cannot run. Skipped until the owner has turned GitHub Pages on (Settings > Pages > GitHub Actions).
+      - name: Is GitHub Pages on?
+        id: pages_on
+        if: steps.build.outputs.skipped != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "on=$(gh api "repos/${GITHUB_REPOSITORY}" -q .has_pages)" >> "$GITHUB_OUTPUT"
+
+      - name: Pack the website
+        id: pages_pack
+        if: steps.pages_on.outputs.on == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _charts
+
       # Warnings (a stale source, a table kept from the last commit, exit 75) only show on the run
       # page. This keeps one `source-alert` issue in step: opened on the first warning, commented
       # only when the set of warnings changes, closed by the first clean run. Runs after a failure too,
@@ -182,3 +200,24 @@ jobs:
           LOG_DIR: ${{ runner.temp }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python scripts/source_alert.py
+
+  # Its own job, so that only it holds the right to publish the website. The data and the README images
+  # are out by now; if this fails twice, the site keeps its last version.
+  site:
+    needs: update
+    if: needs.update.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.again.outputs.page_url || steps.first.outputs.page_url }}
+    steps:
+      - id: first
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - id: again
+        if: steps.first.outcome == 'failure'
+        uses: actions/deploy-pages@v5

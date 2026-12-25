@@ -29,6 +29,7 @@ from matplotlib.patches import FancyBboxPatch  # noqa: E402
 from matplotlib.patheffects import withStroke  # noqa: E402
 from PIL import Image  # noqa: E402
 
+import web_pages  # noqa: E402
 from globe import globe_gif  # noqa: E402
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -470,6 +471,8 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     for draw in (today_card, spiral_gif, tower_gif, race_gif, sea_ice_gif, air_chart, sea_ice_chart, sst_chart, co2_chart):
         draw(out)
+    web_pages.static_files(out)
+    web_pages.tower_data(out, DATA)
     globe_gif(out, DATA)
     for p in sorted(out.iterdir()):
         print(f"{p.name}: {p.stat().st_size / 1e3:.0f} kB")

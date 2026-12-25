@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The climate as a tower you can turn</title>
+<meta name="description" content="Decades of climate as a 3D tower you can turn by hand: global temperature, sea surface and sea ice, week by week, updated daily.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#0b2424;--deep:#071919;--ink:#f3efe4;--soft:#a9c2bc;--line:#2c5150;--hot:#ff6a4d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+#stage{position:relative;background:radial-gradient(circle at 66% 45%,#17494a,var(--bg) 62%)}
+#view{position:relative;height:min(54svh,560px);touch-action:pan-y;cursor:grab}
+#view:active{cursor:grabbing}
+canvas{display:block;width:100%;height:100%}
+#labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#labels span{position:absolute;left:0;top:0;font-size:13px;line-height:1;white-space:nowrap;color:var(--soft);text-shadow:0 0 4px var(--deep),0 0 4px var(--deep);will-change:transform}
+#labels .ref{color:#fff;font-weight:500}
+#tip{position:absolute;left:0;top:0;padding:7px 11px;background:var(--ink);color:#102626;border-radius:4px;font-size:14px;line-height:1.4;pointer-events:none;white-space:nowrap}
+#panel{padding:24px max(5vw,16px) 0}
+h1{font-size:clamp(32px,3.7vw,46px);line-height:1.12;font-weight:900;margin:0 0 12px;text-wrap:balance;word-break:auto-phrase}
+p{margin:0;max-width:36em}
+#now{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;margin-top:14px}
+#now b{font-size:44px;line-height:1.1;font-weight:900;color:var(--hot);font-variant-numeric:tabular-nums}
+#ctl{padding:14px max(5vw,16px) 26px}#ctl .row{gap:7px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+button{font:inherit;font-size:15px;line-height:1;font-weight:500;min-height:44px;padding:0 13px;border:1px solid var(--line);border-radius:4px;background:var(--deep);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--soft)}
+button[aria-pressed=true]{background:var(--ink);color:#102626;border-color:var(--ink)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input[type=range]{flex:1 1 90px;height:44px;accent-color:var(--hot);margin:0}
+output{font-weight:900;font-size:22px;font-variant-numeric:tabular-nums;min-width:2.7em}
+#read{background:var(--deep);padding:clamp(28px,4vw,56px) max(5vw,16px)}
+#read>div{max-width:1240px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:28px 48px}
+h2{font-size:20px;line-height:1.3;margin:0 0 6px;font-weight:900}
+#key{height:14px;border-radius:2px;margin:10px 0 4px}
+#ends{display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}
+a{color:var(--ink)}
+@media(min-width:1100px){
+ #stage{min-height:max(700px,min(100vh,900px))}
+ #view{position:absolute;inset:0;height:auto}
+ #panel,#ctl{position:relative;width:min(43%,540px);padding-right:0;pointer-events:none}
+ #panel{padding-top:clamp(36px,7vh,76px)}
+ #ctl>*{pointer-events:auto}
+}
+</style></head><body>
+<main id="stage">
+ <div id="panel"><h1 id="title">The world has warmed sharply since the 1970s</h1><p id="lead">Loading</p>
+  <div id="now"><b id="val"></b><span id="when"></span></div></div>
+ <div id="view"><canvas id="c" aria-label="3D view of the climate data. Drag to turn"></canvas><div id="labels"></div><div id="tip" hidden></div></div>
+ <div id="ctl">
+  <div class="row" id="sets" role="group" aria-label="Data"></div>
+  <div class="row" role="group" aria-label="Shape and view"><button id="tower" aria-pressed="true">Tower</button><button id="land" aria-pressed="false">Landscape</button><button id="side">Side</button><button id="top">Top</button><button id="spin" aria-pressed="true">Spin</button><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
+  <div class="row"><button id="play">Build it up</button><input id="year" type="range" aria-label="Show years up to"><output id="yo" for="year"></output></div>
+ </div>
+</main>
+<section id="read"><div>
+ <div><h2>How to read the shape</h2><p id="shape"></p></div>
+ <div><h2>How to read the colours</h2><p id="colour"></p><div id="key"></div><div id="ends"><span id="lo"></span><span id="hi"></span></div></div>
+ <div><h2>About the data</h2><p id="src"></p><p style="margin-top:8px">Each value is the mean of a week. Updated daily; the newest values are preliminary and can still change. <a href="https://www.kaggle.com/datasets/yasunorim/earth-vital-signs-daily">Daily data (Kaggle)</a></p><p style="margin-top:8px"><a href="globe.html">See the ocean's heat on a globe</a> · <a href="https://github.com/yasumorishima/earth-vital-signs">About this project</a></p></div>
+</div></section>
+<script src="three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const sgn=(v,d=2)=>(v<0?'−':'+')+Math.abs(v).toFixed(d);
+// r: value range mapped to radius/height. c: anomaly at the cold end, middle and warm end of the colours.
+const SETS={
+ air:{name:'Air temperature',title:'The world has warmed sharply since the 1970s',lead:'Average air temperature of the whole globe. ',unit:'°C',r:[-.4,2.2],c:[-.2,.8,2.2],sign:1,ref:1.5,refName:'+1.5 °C',
+  shape:'The further out, the warmer than before industry (1850-1900). The thin white ring is +1.5 °C. Days or a year above it do not break the Paris Agreement, which is about the average of some 20 years.',
+  colour:'Difference from 1850-1900: blue is small, red is large.',src:'ERA5 (Copernicus / ECMWF), since 1940.',rank:'warmest',base:'above 1850-1900'},
+ sst:{name:'Sea surface',title:'The sea surface has warmed too',lead:'Sea surface temperature from 60°S to 60°N, compared with normal. ',unit:'°C',r:[-.6,.95],c:[-.5,.1,.8],sign:1,ref:0,refName:'normal',
+  shape:'The further out, the warmer than normal (the 1991-2020 average of the same day). The thin white ring is normal.',
+  colour:'Difference from normal: blue is colder, red is warmer.',src:'NOAA OISST v2.1, since September 1981.',rank:'warmest',base:'from normal'},
+ n:{name:'Arctic ice',title:'Arctic sea ice has shrunk',lead:'Area of the northern seas with ice. It swells in winter and shrinks in summer. ',unit:'million km²',r:[0,17],c:[-2.4,0,2],sign:-1,ref:'clim',refName:'normal',ice:1,
+  shape:'The further out, the more ice: most around March, least around September. The thin white ring is normal (1991-2020).',
+  colour:'Difference from normal: red is less ice, blue is more.',src:'NSIDC Sea Ice Index, since October 1978. Gaps are weeks without observations.',rank:'lowest',base:'of sea ice'},
+ s:{name:'Antarctic ice',title:'Antarctic sea ice dropped abruptly in the last decade',lead:'Area around Antarctica with sea ice. Its seasons are the reverse of the Arctic: it swells around September. ',unit:'million km²',r:[0,20.5],c:[-2.4,0,2],sign:-1,ref:'clim',refName:'normal',ice:1,
+  shape:'The further out, the more ice: most around September, least around February. The thin white ring is normal (1991-2020).',
+  colour:'Difference from normal: red is less ice, blue is more.',src:'NSIDC Sea Ice Index, since October 1978. Gaps are weeks without observations.',rank:'lowest',base:'of sea ice'}};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+const RAMP=['#1f6fb5','#74bfd0','#f4ecd4','#f58b5b','#d41f3a'].map(h=>new THREE.Color(h));
+const ramp=t=>{t=Math.min(.9999,Math.max(0,t))*4;const i=t|0;return RAMP[i].clone().lerp(RAMP[i+1],t-i)};
+const tone=(s,a)=>{const[l,m,h]=s.c;let t=a<m?.5*(a-l)/(m-l):.5+.5*(a-m)/(h-m);return ramp(s.sign>0?t:1-t)};
+const W=52, H=2.7;
+let D={}, S, K, mode=0, morph=0, spin=!calm, playing=0, gl, scene, cam, mesh, lines, tube, ref, tags=[], hover=null;
+let az=.6, el=.32, dist=1, goal=null, dirty=true, half=1;
+
+// Position of (year index i, week w, value v) in both shapes, blended by morph m
+function pos(i,w,v,m,o){
+ const u=(v-S.r[0])/(S.r[1]-S.r[0]), n=D[K].Y.length, a=w/W*2*Math.PI, r=.22+1.15*u;
+ const x1=Math.sin(a)*r, z1=-Math.cos(a)*r, y1=((i+w/W)/n-.5)*H;
+ const x2=(w/W-.5)*3.1, z2=(i/(n-1)-.5)*3.1, y2=(u-.5)*1.5;
+ return o.set(x1+(x2-x1)*m,y1+(y2-y1)*m,z1+(z2-z1)*m);
+}
+const val=(i,w)=>{const d=D[K];return w<W?d.V[i][w]:(d.V[i+1]?.[0]??null)}, ano=(i,w)=>{const d=D[K];return w<W?d.A[i][w]:(d.A[i+1]?.[0]??null)};
+const P=new THREE.Vector3();
+
+function build(){
+ for(const o of [mesh,lines,tube,ref])if(o){scene.remove(o);o.geometry.dispose()}
+ const n=D[K].Y.length, N=n*(W+1), col=new Float32Array(N*3), idx=[], li=[], ends=[0], lends=[0], id=(i,w)=>i*(W+1)+w;
+ for(let i=0;i<n;i++)for(let w=0;w<=W;w++){const a=ano(i,w);if(a!=null)tone(S,a).toArray(col,id(i,w)*3)}
+ for(let i=0;i<n;i++){
+  if(i)for(let w=0;w<W;w++){const q=[[i-1,w],[i-1,w+1],[i,w],[i,w+1]];if(q.every(p=>val(...p)!=null)){const[a,b,c,d]=q.map(p=>id(...p));idx.push(a,b,c,b,d,c)}}
+  for(let w=0;w<W;w++)if(val(i,w)!=null&&val(i,w+1)!=null)li.push(id(i,w),id(i,w+1));
+  ends[i]=idx.length;lends[i]=li.length;
+ }
+ const g=new THREE.BufferGeometry(), p=new THREE.BufferAttribute(new Float32Array(N*3),3);
+ g.setAttribute('position',p);g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setIndex(idx);
+ mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
+ const lg=new THREE.BufferGeometry();lg.setAttribute('position',p);lg.setIndex(li);
+ lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x071919,transparent:true,opacity:.28}));
+ tube=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color:0xffffff}));
+ ref=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffffff}));
+ for(const o of [mesh,lines,tube,ref]){o.frustumCulled=false;scene.add(o)}
+ mesh.userData={ends,lends};
+}
+// White line of the selected year is drawn as a tube so it stays visible at any zoom
+function shape(){
+ const n=D[K].Y.length, a=mesh.geometry.attributes.position, sel=+$('year').value-D[K].Y[0], {ends,lends}=mesh.userData;
+ for(let i=0,k=0;i<n;i++)for(let w=0;w<=W;w++,k++){const v=val(i,w);pos(i,w,v??S.r[0],morph,P).toArray(a.array,k*3)}
+ a.needsUpdate=true;mesh.geometry.computeVertexNormals();
+ mesh.geometry.setDrawRange(0,ends[sel]);lines.geometry.setDrawRange(0,lends[sel]);
+ const run=[];for(let w=0;w<=W;w++){const v=val(sel,w);if(v!=null)run.push(pos(sel,w,v,morph,new THREE.Vector3()))}
+ tube.geometry.dispose();tube.visible=run.length>2;
+ if(tube.visible)tube.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run),run.length*2,.013,6);
+ const rp=[];for(let w=0;w<=W;w++)rp.push(pos(sel,w,refAt(w),morph,new THREE.Vector3()));
+ ref.geometry.dispose();ref.geometry=new THREE.BufferGeometry().setFromPoints(rp);
+ dirty=true;
+}
+function words(){
+ $('lead').textContent=S.lead+(mode?'Newer years are nearer to you; each runs from January on the left to December on the right.':'One turn is one year, and newer years are stacked on top.');
+ $('shape').textContent='The thick white line is the year on the slider. '+(mode?S.shape.replace('The further out','The higher').replaceAll('white ring','white line'):S.shape);
+}
+const refAt=w=>S.ref==='clim'?D[K].clim[w%W]:S.ref;
+
+function tagsFor(){
+ const box=$('labels');box.replaceChildren();tags=[];
+ const add=(t,f,c)=>{const e=document.createElement('span');e.textContent=t;if(c)e.className=c;box.append(e);tags.push({e,f})};
+ const Y=D[K].Y, n=Y.length, hi=S.r[1]+(S.r[1]-S.r[0])*.13, lo=S.r[0], sel=()=>+$('year').value-Y[0];
+ for(const m of [1,3,5,7,9,11])add(MON[m-1],v=>{const w=Math.round((m-1)/12*W)+2,i=sel();if(morph>.5){pos(i,w,Math.min(val(i,w)??refAt(w),refAt(w)),morph,v);v.z+=.2;v.y-=.14}else pos(i,w,hi,morph,v)});
+ for(const y of Y)if(y%(n>60?20:10)===0)add(String(y),v=>{const i=y-Y[0];if(y>+$('year').value)return false;
+  if(morph>.5){pos(i,0,val(i,0)??refAt(0),morph,v);v.x-=.26;return true}
+  v.set(Math.cos(az)*1.62,(i/n-.5)*H,-Math.sin(az)*1.62);return el<1.1});
+ add(S.refName,v=>{pos(sel(),W*.3,refAt(16),morph,v);v.y+=.09},'ref');
+}
+function setup(k){
+ K=k;S=SETS[k];const d=D[k], L=d.last, first=d.Y[0], last=d.Y[d.Y.length-1];
+ $('year').min=first+1;$('year').max=last;// a new year is drawn once it has 3 weeks
+ const show=d.V[d.V.length-1].filter(v=>v!=null).length>2?last:last-1;$('year').value=show;$('yo').value=show;stop();
+ $('title').textContent=S.title;words();
+ $('val').textContent=(S.ice?L.v.toFixed(2):sgn(L.v))+' '+S.unit;
+ const[y,m,dd]=L.date.split('-').map(Number);
+ $('when').textContent=`${S.base} on ${dd} ${MON[m-1]} ${y}`+(L.rank?`, ${L.rank===1?'the':'the '+nth(L.rank)} ${S.rank} of ${L.of} years for that date`:'');
+ $('colour').textContent=S.colour;$('src').textContent=S.src;
+ const[l,mid,h]=S.c;$('key').style.background='linear-gradient(90deg,'+RAMP.map(c=>'#'+c.getHexString()).join()+')';
+ const e=S.sign>0?[l,h]:[h,l];$('lo').textContent=sgn(e[0],1)+' '+S.unit;$('hi').textContent=sgn(e[1],1)+' '+S.unit;
+ for(const b of $('sets').children)b.setAttribute('aria-pressed',b.dataset.k===k);
+ hover=null;$('tip').hidden=true;build();tagsFor();shape();
+}
+function size(){
+ const v=$('view'), w=v.clientWidth, h=v.clientHeight;half=h/2;
+ gl.setPixelRatio(Math.min(devicePixelRatio,2));gl.setSize(w,h,false);cam.aspect=w/h;
+ const wide=innerWidth>=1100;
+ if(wide)cam.setViewOffset(w,h,-w*.2,0,w,h);else cam.clearViewOffset();
+ cam.userData.fit=Math.max(6.9,(wide?6.1/.62:6.4)/cam.aspect);cam.updateProjectionMatrix();dirty=true;
+}
+function render(){
+ const r=cam.userData.fit*dist*(1+.3*morph);cam.position.set(Math.sin(az)*Math.cos(el)*r,Math.sin(el)*r,Math.cos(az)*Math.cos(el)*r);
+ cam.lookAt(0,0,0);cam.updateMatrixWorld();gl.render(scene,cam);
+ const w=$('view').clientWidth,h=$('view').clientHeight;
+ for(const t of tags){const ok=t.f(P)!==false;const far=P.distanceTo(cam.position)-r;P.project(cam);
+  t.e.style.opacity=ok?(far>.6&&!t.e.className?.7:1):0;t.e.style.transform=`translate(${(P.x+1)*w/2}px,${(1-P.y)*h/2}px) translate(-50%,-50%)`}
+ if(hover){pos(hover[0],hover[1],val(...hover),morph,P).project(cam);const tip=$('tip'),x=(P.x+1)*w/2,y=(1-P.y)*h/2;
+  tip.style.transform=`translate(${Math.max(8,Math.min(w-tip.offsetWidth-8,x+12))}px,${Math.max(8,y-tip.offsetHeight-12)}px)`}
+}
+let t0=0;
+function tick(t){
+ const dt=Math.min(.05,(t-t0)/1000);t0=t;
+ if(morph!==mode){const s=calm?1:dt*1.3;morph=mode>morph?Math.min(mode,morph+s):Math.max(mode,morph-s);const keep=morph;morph=keep*keep*(3-2*keep);shape();morph=keep;}
+ if(goal){const s=calm?1:1-Math.exp(-dt*7);az+=(goal[0]-az)*s;el+=(goal[1]-el)*s;if(Math.abs(goal[1]-el)+Math.abs(goal[0]-az)<.002)goal=null;dirty=true}
+ if(spin&&!goal&&!hover){az+=dt*.18;dirty=true}
+ if(playing){playing+=dt*(D[K].Y.length/9);const y=Math.min(+$('year').max,Math.floor(playing));if(y!==+$('year').value){$('year').value=y;$('yo').value=y;shape()}if(y>=+$('year').max)stop()}
+ if(dirty){dirty=false;render()}
+ requestAnimationFrame(tick);
+}
+function stop(){playing=0;$('play').textContent='Build it up'}
+function setSpin(v){spin=v;$('spin').setAttribute('aria-pressed',v)}
+function face(a,e){setSpin(false);const k=Math.round((az-a)/(2*Math.PI));goal=[a+k*2*Math.PI,e]}
+function pick(ev){
+ const b=$('view').getBoundingClientRect(),mx=ev.clientX-b.left,my=ev.clientY-b.top,w=b.width,h=b.height,n=+$('year').value-D[K].Y[0];
+ let best=null,bs=1e9;
+ for(let i=0;i<=n;i++)for(let k=0;k<W;k++){const v=val(i,k);if(v==null)continue;pos(i,k,v,morph,P);const far=P.distanceTo(cam.position);P.project(cam);
+  const d=Math.hypot((P.x+1)*w/2-mx,(1-P.y)*h/2-my);if(d<16){const s=d+far*30;if(s<bs){bs=s;best=[i,k]}}}
+ hover=best;$('tip').hidden=!best;
+ if(best){const[i,k]=best,y=D[K].Y[i],d=new Date(y,0,1+k*7),v=val(i,k),a=ano(i,k);
+  $('tip').textContent=`Week from ${d.getDate()} ${MON[d.getMonth()]} ${y}: ${S.ice?v.toFixed(2)+' '+S.unit+' ('+sgn(a)+' from normal)':sgn(v)+' '+S.unit}`}
+ dirty=true;
+}
+function bind(){
+ for(const k in SETS){const b=document.createElement('button');b.textContent=SETS[k].name;b.dataset.k=k;b.id='set-'+k;b.onclick=()=>setup(k);$('sets').append(b)}
+ const go=m=>{mode=m;words();$('tower').setAttribute('aria-pressed',!m);$('land').setAttribute('aria-pressed',!!m);face(m?.4:.6,m?.62:.32)};
+ $('tower').onclick=()=>go(0);$('land').onclick=()=>go(1);
+ $('side').onclick=()=>face(mode?0:.6,.06);$('top').onclick=()=>face(0,1.5);
+ $('spin').onclick=()=>{goal=null;setSpin(!spin)};
+ const zoom=f=>{dist=Math.min(1.6,Math.max(.45,dist*f));dirty=true};
+ $('in').onclick=()=>zoom(.85);$('out').onclick=()=>zoom(1/.85);
+ $('year').oninput=()=>{stop();$('yo').value=$('year').value;hover=null;$('tip').hidden=true;shape()};
+ $('play').onclick=()=>{if(playing)return stop();const y=+$('year').value;playing=y>=+$('year').max?+$('year').min:y;$('play').textContent='Stop'};
+ const v=$('view'),pts=new Map();let moved=0,gap=0;
+ v.onpointerdown=e=>{pts.set(e.pointerId,e);moved=0;gap=0;goal=null;try{v.setPointerCapture(e.pointerId)}catch{}};
+ v.onpointermove=e=>{
+  const p=pts.get(e.pointerId);if(!p){if(e.pointerType==='mouse')pick(e);return}
+  pts.set(e.pointerId,e);
+  if(pts.size===2){const[a,b]=[...pts.values()],g=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(gap)zoom(gap/g);gap=g;moved=99;return}
+  const dx=e.clientX-p.clientX,dy=e.clientY-p.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+  if(moved>4){if(spin)setSpin(false);hover=null;$('tip').hidden=true;az-=dx*.008;el=Math.max(-.5,Math.min(1.5,el+dy*.006));dirty=true}};
+ v.onpointerup=e=>{pts.delete(e.pointerId);if(moved<=4)pick(e)};
+ v.onpointercancel=e=>{pts.delete(e.pointerId);gap=0};
+ v.onpointerleave=e=>{if(e.pointerType==='mouse'&&!pts.size){hover=null;$('tip').hidden=true}};
+ $('c').addEventListener('webglcontextrestored',()=>{dirty=true});
+ const ro=new ResizeObserver(size);ro.observe(v);
+}
+async function start(){
+ const res=await fetch('tower.json');if(!res.ok)throw Error('data');
+ D=await res.json();for(const k in D)D[k].A??=D[k].V;
+ for(const k of ['n','s']){const d=D[k];d.clim=[...Array(W)].map((_,w)=>{let t=0,c=0;d.Y.forEach((y,i)=>{if(y>=1991&&y<=2020&&d.V[i][w]!=null){t+=d.V[i][w];c++}});return t/c})}
+ gl=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,alpha:true});scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(32,1,.1,60);
+ scene.add(new THREE.AmbientLight(0xffffff,.72));const sun=new THREE.DirectionalLight(0xffffff,.42);sun.position.set(2,3,2);cam.add(sun);scene.add(cam);
+ bind();size();setSpin(spin);setup('air');requestAnimationFrame(tick);
+}
+start().catch(e=>{console.error(e);$('lead').textContent='The 3D view could not be shown. Please try a browser with WebGL.'});
+}
+</script></body></html>

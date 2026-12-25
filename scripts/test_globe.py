@@ -13,6 +13,7 @@ import pandas as pd
 
 import build
 import globe
+import web_pages
 from make_sst_normal import NORMAL_SHAPE, halve, terms, year_part
 
 ok = True
@@ -115,6 +116,29 @@ for path, exc in (("slow", TimeoutError), ("cut", http.client.IncompleteRead)):
     except Exception as e:
         got = type(e)
     check(f"{path} download is refused within the limit", got is exc and time.monotonic() - t0 < 3)
+
+# the numbers beside the globe that turns by hand
+def nino(last, special):
+    """Nino 3.4 at 1.0 every day of 2000 to the last day, `special` in the days before it."""
+    t = pd.DataFrame({"date": pd.date_range("2000-01-01", last)})
+    for k in web_pages.REGIONS:
+        t[k + "_anom_1991_2020"] = 1.0
+    t.loc[t.index[-7:], web_pages.NINO + "_anom_1991_2020"] = special
+    return web_pages.globe_numbers(t, t.iloc[-7:])
+
+
+d = nino("2026-12-22", 2.0)
+check("warmest of 27 years", (d["rank"], d["of"], d["regions"][web_pages.NINO]) == (1, 27, 2.0))
+check("coldest of 27 years", nino("2026-12-22", 0.0)["rank"] == 27)
+d = nino("2027-01-03", 0.0)
+check(f"days over New Year count once a year {d['rank'], d['of']}", (d["rank"], d["of"]) == (27, 27))
+d = nino("2024-03-02", 2.0)
+check(f"a 29 February does not drop the other years {d['rank'], d['of']}", (d["rank"], d["of"]) == (1, 25))
+t = pd.DataFrame({"date": pd.date_range("2000-01-01", "2001-01-09"), "v": 1.0, "rank": 1})
+t.loc[t.date.between("2000-01-08", "2000-01-12"), "v"] = np.nan
+s = web_pages.series(t, "v", "v", "rank")
+check("weeks: 2 days are too few, 3 are enough, years are 52 weeks long", s["V"][0][1] is None and s["V"][0][2] == 1
+      and len(s["V"][0]) == 52 and s["V"][1][:3] == [1, None, None] and s["last"]["of"] == 1)
 
 print("ALL PASS" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

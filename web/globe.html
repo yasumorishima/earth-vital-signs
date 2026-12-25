@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The ocean's heat on a globe you can turn</title>
+<meta name="description" content="A globe you can turn by hand: how much warmer or colder than normal the ocean surface is, updated daily.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#14181b;--sub:#50585e;--line:#d8dadb;--red:#a3122f;--blue:#2f6fa8}
+@media(prefers-color-scheme:dark){:root{--bg:#101417;--ink:#f1eee8;--sub:#b4babd;--line:#353c41;--red:#f08a6c;--blue:#7fb8de}}
+a{color:inherit}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px 48px;align-items:start}
+h1{font-size:clamp(28px,3.6vw,44px);line-height:1.2;font-weight:900;margin:0 0 12px;text-wrap:balance;word-break:auto-phrase}
+p{margin:0 0 12px}.sub{color:var(--sub);font-size:14px;line-height:1.6}
+#stage{position:relative;aspect-ratio:1;width:100%;max-width:min(100%,82vh);margin:auto}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+#top{touch-action:pan-y;cursor:grab}#top:active{cursor:grabbing}#top:focus-visible{outline:3px solid var(--red)}
+#read{text-align:center;font-weight:700;min-height:28px;margin:10px 0 6px}
+.key{max-width:420px;margin:0 auto 12px;font-size:13px;color:var(--sub)}
+.key i{display:block;height:12px;border-radius:2px;background:linear-gradient(90deg,#123f7c,#5fa3cf,#efe9dc,#e98a5e,#a3122f);border:1px solid var(--line)}
+.key div{display:flex;justify-content:space-between}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:4px;min-height:44px;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible{outline:3px solid var(--red);outline-offset:1px}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#bars{margin:18px 0}#bars button{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.6em;gap:10px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;padding:6px 0;text-align:left}
+#bars b{text-align:right;font-variant-numeric:tabular-nums}#bars s{display:block;height:14px;background:var(--red)}#bars s.cold{background:var(--blue)}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);padding-top:16px}#head{order:-1}#stage{max-width:min(100%,520px)}}
+@media(min-width:761px){#globe{grid-row:1/3}}
+</style></head><body><main>
+<section id="globe"><div id="stage"><canvas id="gl"></canvas><canvas id="top" tabindex="0" role="img" aria-label="Globe coloured by how much warmer or colder than normal the ocean surface is. Turn it with the arrow keys"></canvas></div>
+<p id="read" aria-live="polite">Loading</p>
+<div class="key"><i></i><div><span>−5 °C or less</span><span>normal</span><span>+5 °C or more</span></div><div style="justify-content:center">white: sea ice, grey: land</div></div>
+<div class="row"><button id="spin" aria-pressed="false">Spin</button><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button><button data-go="138,36,1.9">Japan</button><button data-go="0,88,1">Arctic</button><button data-go="0,-88,1">Antarctic</button></div>
+</section>
+<section id="head"><h1>How much warmer is the ocean than normal?</h1>
+<p>Ocean surface temperature averaged over <b id="when">the latest 7 days</b>, compared with the 1991-2020 average for the same time of year. Red water is warmer than normal, blue is colder.</p>
+<p class="sub">Drag to turn the globe; on a phone, move your finger sideways (up and down scrolls the page). Tap the sea to read its value. Zoom with + and −, two fingers, or Ctrl and the mouse wheel.</p></section>
+<section><p id="nino"></p>
+<div id="bars"></div>
+<p class="sub">Press a region to turn the globe to it. “All oceans” means 60°S to 60°N.</p>
+<p class="sub">Data: NOAA OISST v2.1. Updated daily; the newest two weeks or so are preliminary and can still change. The bars are the numbers of the <a href="https://www.kaggle.com/datasets/yasunorim/earth-vital-signs-daily">open dataset</a>. The colours use a smoothed normal, so they can differ from the bars by about 0.1 °C. Differences beyond ±5 °C get the end colour. Values under sea ice are estimates.</p>
+<p class="sub"><a href="tower.html">See 80 years of warming as a 3D tower</a> · <a href="https://github.com/yasumorishima/earth-vital-signs">About this project</a></p></section>
+</main>
+<script>{
+const $=i=>document.getElementById(i),W=1440,H=720,D=Math.PI/180,gc=$('gl'),tc=$('top'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let R=[];const sg=(v,d=1)=>(v<0?'−':'+')+Math.abs(v).toFixed(d);
+const AREAS=[['Off Peru','nino12_0_10s_90w_80w',-85,-5,1.7,-90,-80,-10,0],['Eastern equatorial Pacific','nino3_5n_5s_150w_90w',-120,0,1.3,-150,-90,-5,5],['El Niño watch area',"nino34_5n_5s_170w_120w",-145,0,1.3,-170,-120,-5,5],['Tropical oceans','tropics_20s_20n',-160,0,1],['All oceans','world_60s_60n',-150,10,1],['North Atlantic','north_atlantic_0_60n_0_80w',-40,30,1.2,-80,0,0,60]];
+const day=t=>new Date(t+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+function fill(d){R=AREAS.map(([n,k,...r])=>[n,d.regions[k],...r]);reg=R[2];const top=Math.max(1,...R.map(r=>Math.abs(r[1])));
+ $('when').textContent=`${day(d.from)} to ${day(d.to)}`;
+ $('bars').innerHTML=R.map((r,i)=>`<button data-r="${i}" data-go="${r[2]},${r[3]},${r[4]}"><span>${r[0]}</span><s class="${r[1]<0?'cold':''}" style="width:${Math.abs(r[1])/top*100}%"></s><b>${sg(r[1])} °C</b></button>`).join('');
+ const v=R[2][1],top1=d.rank===1,back=d.of+1-d.rank,warm=d.rank<=back,k=warm?d.rank:back,place='the '+(k===1?'':nth(k)+' ')+(warm?'warmest':'coldest');
+ $('nino').textContent=`The El Niño watch area is the stretch of the equatorial Pacific that forecasters follow: red during El Niño, blue during its opposite, La Niña. It is now ${sg(v)} °C from normal, ${place} of ${d.of} years for these days${top1?` (the next is ${d.top[0]}, ${sg(d.top[1])} °C)`:` (the warmest is ${d.top[0]}, ${sg(d.top[1])} °C)`}. Over the whole globe, ${Math.round(d.warmer*100)}% of the ocean's area is warmer than normal.`}
+let lon=-135,lat=6,zoom=1,px=null,mark=[-105,0],spin=false,fly=0,dirty=true,S=0,reg=null;
+const VS='attribute vec2 a;varying vec2 p;void main(){p=a;gl_Position=vec4(a,0.,1.);}';
+const FS=`precision highp float;varying vec2 p;uniform sampler2D t;uniform vec2 c;uniform float z,e;
+vec3 ramp(float x){vec3 a=vec3(.071,.247,.486),b=vec3(.373,.639,.812),m=vec3(.937,.914,.863),d=vec3(.914,.541,.369),f=vec3(.639,.071,.184);
+ x=clamp(x/2.5,-2.,2.);return x<-1.?mix(a,b,x+2.):x<0.?mix(b,m,x+1.):x<1.?mix(m,d,x):mix(d,f,x-1.);}
+void main(){vec2 q=p/z;float r=length(q);if(r>1.){gl_FragColor=vec4(0.);return;}
+ float k=sqrt(1.-r*r),s=sin(c.y),o=cos(c.y);vec3 v=vec3(q.x,q.y*o+k*s,k*o-q.y*s);
+ float la=asin(clamp(v.y,-1.,1.)),lo=c.x+atan(v.x,v.z);vec2 u=vec2(fract(lo/6.2831853),.5-la/3.14159265);
+ vec3 g=texture2D(t,u).rgb;vec3 col=ramp(g.r*24.-12.);
+ float w=.09/z;float ice=smoothstep(.15-w,.15+w,g.b);col=mix(col,vec3(1.),ice*.95);col=mix(col,vec3(.3,.4,.46),(1.-smoothstep(0.,w,abs(g.b-.15)))*.55);
+ col=mix(col,vec3(.43,.45,.46),smoothstep(.4,.6,g.g));
+ vec2 h=abs(fract(vec2(lo,la)/.5235988-.5)-.5)*.5235988;h.x*=cos(la);float gr=smoothstep(e*1.2,0.,min(cos(la)>.26?h.x:1.,h.y)/max(k,.15));col=mix(col,vec3(.1),gr*.16);
+ col*=.7+.3*pow(k,.45);float A=smoothstep(1.,1.-2.*e,r);gl_FragColor=vec4(col*A,A);}`;
+const g=gc.getContext('webgl',{alpha:true,antialias:false,preserveDrawingBuffer:true});let U,ok=false;
+function setup(){const P=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,FS]]){const h=g.createShader(t);g.shaderSource(h,s);g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))console.error(g.getShaderInfoLog(h));g.attachShader(P,h)}
+ g.linkProgram(P);g.useProgram(P);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);const a=g.getAttribLocation(P,'a');g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
+ g.bindTexture(g.TEXTURE_2D,g.createTexture());g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL,g.NONE);
+ g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,img);for(const[k,v]of[[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,k,v);
+ U={c:g.getUniformLocation(P,'c'),z:g.getUniformLocation(P,'z'),e:g.getUniformLocation(P,'e')};ok=true;dirty=true}
+// a phone may take the graphics away from a page in the background
+gc.addEventListener('webglcontextlost',e=>{e.preventDefault();ok=false});gc.addEventListener('webglcontextrestored',()=>{if(px)setup()});
+const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);px=x.getImageData(0,0,W,H).data;
+ if(!g){$('read').textContent='This browser cannot show 3D (WebGL is off)';return}
+ setup();say()};
+
+const lost=()=>$('read').textContent='The latest map could not be loaded. Please try again later.';img.onerror=lost;
+fetch('globe.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{fill(d);img.src='grid.png?'+d.to}).catch(lost);
+function size(){S=Math.round($('stage').clientWidth*Math.min(devicePixelRatio||1,2));for(const c of[gc,tc])c.width=c.height=S;dirty=true}
+const ro=new ResizeObserver(size);ro.observe($('stage'));
+function proj(lo,la){const a=(lo-lon)*D,b=la*D,s=Math.sin(lat*D),o=Math.cos(lat*D),x=Math.cos(b)*Math.sin(a),y=Math.sin(b),z=Math.cos(b)*Math.cos(a);return[(1+x*zoom)*S/2,(1-(y*o-z*s)*zoom)*S/2,y*s+z*o]}
+function unproj(X,Y){const x=(X*2-1)/zoom,y=(1-Y*2)/zoom,r=x*x+y*y;if(r>=1)return null;const k=Math.sqrt(1-r),s=Math.sin(lat*D),o=Math.cos(lat*D);return[((lon+Math.atan2(x,k*o-y*s)/D+540)%360+360)%360-180,Math.asin(Math.max(-1,Math.min(1,y*o+k*s)))/D]}
+const names=[['Japan',138,37],['Hawaii',-157,21],['South America',-60,-12],['North America',-100,42],['Australia',134,-25],['Africa',20,5],['Europe',15,50],['India',78,22],['Antarctica',60,-80],['Greenland',-41,73]];
+function over(){const x=tc.getContext('2d'),f=S/tc.clientWidth;x.clearRect(0,0,S,S);x.lineJoin='round';
+ const box=[];if(reg){const[,,,,,w,e,b,n]=reg;for(let l=w;l<=e;l+=2)box.push([l,n]);for(let k=n;k>=b;k-=2)box.push([e,k]);for(let l=e;l>=w;l-=2)box.push([l,b]);for(let k=b;k<=n;k+=2)box.push([w,k])}
+ x.beginPath();let pen=false;for(const[a,b]of box){const q=proj(a,b);if(q[2]>.08){pen?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]);pen=true}else pen=false}
+ x.lineWidth=2*f;x.strokeStyle='#111';x.stroke();x.font=`700 ${13*f}px system-ui,Arial,sans-serif`;x.textAlign='center';x.textBaseline='middle';
+ for(const[n,a,b]of[...names,...(reg?[[reg[0],(reg[5]+reg[6])/2,reg[7]-4]]:[])]){const q=proj(a,b);if(q[2]<.35||Math.hypot(q[0]-S/2,q[1]-S/2)>S/2-n.length*4*f)continue;x.globalAlpha=Math.min(1,(q[2]-.35)*5);x.lineWidth=3.5*f;x.strokeStyle='#fff';x.strokeText(n,q[0],q[1]);x.fillStyle='#14181b';x.fillText(n,q[0],q[1])}x.globalAlpha=1;
+ if(mark){const q=proj(...mark);if(q[2]>0){x.beginPath();x.arc(q[0],q[1],6*f,0,7);x.lineWidth=4*f;x.strokeStyle='#fff';x.stroke();x.lineWidth=2*f;x.strokeStyle='#111';x.stroke()}}}
+function say(){if(!px||!mark)return;const[a,b]=mark,i=Math.min(H-1,Math.floor((90-b)*4)),j=Math.floor(((a+360)%360)*4)%W,o=(i*W+j)*4;
+ const w=`${Math.abs(b).toFixed(0)}°${b<0?'S':'N'} ${Math.abs(a).toFixed(0)}°${a<0?'W':'E'}: `,v=px[o]/255*24-12;
+ $('read').textContent=w+(px[o+1]>127?'land':(px[o+2]>=38?`sea ice, ${Math.round(px[o+2]/2.55)}% covered`:(Math.abs(v)<.1?'about normal':`${sg(v)} °C from normal`)))}
+let t0=0;
+function frame(t){const dt=Math.min(50,t-t0);t0=t;if(spin&&!ptr.size){lon=((lon-.0072*dt+540)%360+360)%360-180;dirty=true}
+ if(fly){const k=Math.min(1,(t-fly.t)/900),s=k*k*(3-2*k);lon=fly.a[0]+fly.d[0]*s;lat=fly.a[1]+fly.d[1]*s;zoom=fly.a[2]+fly.d[2]*s;dirty=true;if(k===1)fly=0}
+ if(dirty&&ok&&S){dirty=false;g.viewport(0,0,S,S);g.uniform2f(U.c,lon*D,lat*D);g.uniform1f(U.z,zoom);g.uniform1f(U.e,2/S/zoom);g.drawArrays(g.TRIANGLES,0,3);over()}requestAnimationFrame(frame)}
+function go(a,b,z){setSpin(false);const d=((a-lon+540)%360+360)%360-180;if(still){lon=a;lat=b;zoom=z;dirty=true}else fly={t:performance.now(),a:[lon,lat,zoom],d:[d,b-lat,z-zoom]}}
+function setSpin(v){spin=v;$('spin').setAttribute('aria-pressed',v)}
+const setZ=z=>{fly=0;zoom=Math.max(1,Math.min(6,z));dirty=true},turn=(dx,dy)=>{lon-=dx;lat=Math.max(-89,Math.min(89,lat+dy));dirty=true};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;go(...b.dataset.go.split(',').map(Number));mark=null;const q=R[b.dataset.r];reg=q&&q.length>5?q:null;
+ $('read').textContent=q?`${q[0]}, average: ${sg(q[1])} °C from normal`:'Tap the sea to read its value';
+ const k=$('stage').getBoundingClientRect();if(k.top<0||k.bottom>innerHeight)$('stage').scrollIntoView({block:'center',behavior:still?'auto':'smooth'})});
+$('spin').onclick=()=>setSpin(!spin);$('in').onclick=()=>setZ(zoom*1.35);$('out').onclick=()=>setZ(zoom/1.35);
+const ptr=new Map();let moved=0,gap=0;
+const dist=()=>{const[a,b]=[...ptr.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+tc.addEventListener('pointerdown',e=>{tc.setPointerCapture(e.pointerId);if(!ptr.size)moved=0;ptr.set(e.pointerId,[e.clientX,e.clientY]);fly=0;if(ptr.size===2)gap=dist()});
+tc.addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+ if(ptr.size===2){const n=dist();setZ(zoom*n/gap);gap=n;moved=99}else{const k=115/tc.clientWidth/zoom;turn(dx*k,dy*k)}});
+const end=e=>{if(ptr.delete(e.pointerId)&&!ptr.size&&moved<6&&e.type==='pointerup'){const r=tc.getBoundingClientRect(),m=unproj((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);if(m){mark=m;say();dirty=true}}};
+tc.addEventListener('pointerup',end);tc.addEventListener('pointercancel',end);
+tc.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();setZ(zoom*Math.exp(-e.deltaY/200))},{passive:false});
+tc.addEventListener('keydown',e=>{const k={ArrowLeft:[8,0],ArrowRight:[-8,0],ArrowUp:[0,8],ArrowDown:[0,-8]}[e.key];if(k){e.preventDefault();turn(...k)}});
+if(document.fonts)document.fonts.ready.then(()=>dirty=true);
+requestAnimationFrame(frame);
+}</script></body></html>
