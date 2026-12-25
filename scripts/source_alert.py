@@ -35,7 +35,7 @@ STEP_NAMES = {
     "test_get": "テスト(test_get.py)", "test_derived": "テスト(test_derived.py)",
     "test_alert": "テスト(source_alert.py --self-test)", "build": "Build and gate(build.py)",
     "commit": "Commit data", "kaggle": "Kaggle の確認", "publish": "Kaggle への公開",
-    "charts": "README の図",
+    "test_globe": "テスト(test_globe.py)", "charts": "README の図",
 }
 # a dropped connection, a timeout or a 5xx from GitHub, PyPI or Kaggle: the next run retries
 TRANSIENT = re.compile(r"(HTTP|status|error)\D{0,12}\b(50[0-4]|429)\b|\b(50[0-4]|429) (Server Error|"
@@ -83,6 +83,8 @@ def classify(sid: str | None, log: str) -> tuple[str, str]:
         return "build.py の失敗", ACT
     if not log:
         return "ログが取れない手順の失敗", ACT
+    # globe.py reports its own download trouble and carries on, so that is never why the step failed
+    log = "\n".join(ln for ln in log.splitlines() if not ln.startswith("globe.gif:") and not ln.endswith("; retrying"))
     log = "\n".join(log.splitlines()[-30:])  # the end of the step, not progress lines from earlier
     if sid in ("kaggle", "publish") and AUTH.search(log):
         return "Kaggle の認証の失敗(資格情報を確かめる)", ACT
@@ -101,7 +103,7 @@ def key(msg: str) -> str:
 
 
 def alerts(job_status: str, skipped: bool, summary: dict | None,
-           failure: tuple[str | None, str, str] | None = None) -> list[str]:
+           failure: tuple[str | None, str, str] | None = None, charts_log: str = "") -> list[str]:
     out = []
     if job_status == "failure":
         sid, kind, verdict = failure or (None, "失敗した手順が分からない", ACT)
@@ -112,6 +114,8 @@ def alerts(job_status: str, skipped: bool, summary: dict | None,
         out.append("データ源に届かず、この run はデータ更新を飛ばした(終了 75、48 時間以内なので警告のみ)")
     elif job_status == "success" and summary:
         out += list(summary.get("stale_sources") or [])
+        # globe.py could not draw globe.gif and kept the one already published
+        out += [ln[5:].strip() for ln in charts_log.splitlines() if ln.startswith("KEPT ")]
     return out
 
 
@@ -161,7 +165,8 @@ def main() -> int:
             lp = Path(os.environ.get("LOG_DIR", "/tmp")) / f"step-{sid}.log"
             log = lp.read_text(errors="replace") if lp.exists() else ""
         failure, errors = (sid, *classify(sid, log)), error_lines(log)
-    msgs = alerts(job_status, skipped, summary, failure)
+    cp = Path(os.environ.get("LOG_DIR", "/tmp")) / "step-charts.log"
+    msgs = alerts(job_status, skipped, summary, failure, cp.read_text(errors="replace") if cp.exists() else "")
 
     issues = json.loads(gh(f"repos/{repo}/issues?state=open&labels={LABEL}&per_page=10"))
     issue = issues[0] if issues else None
@@ -236,6 +241,12 @@ def self_test() -> int:
     check("a failed run ignores the committed summary", alerts("failure", False, {"stale_sources": [stale]})[0].startswith("run が失敗"), True)
     check("exit 75 is an alert", len(alerts("success", True, {"stale_sources": []})), 1)
     check("stale sources are alerts", alerts("success", False, {"stale_sources": [stale]}), [stale])
+    kept = "globe.gif(README の地球儀)を描けず、前の絵(2026-12-22)を残した"
+    check("a kept globe is an alert that can be left",
+          (alerts("success", False, {"stale_sources": []}, None, f"x\nKEPT {kept}\ny"), verdict([kept])), ([kept], LEAVE))
+    check("a globe timeout does not hide a refused charts push",
+          classify("charts", "globe.gif: TimeoutError: timed out\nremote: error 403")[1], ACT)
+    check("a globe kept for too long needs action", verdict([kept + f"【{ACT}】"]), ACT)
     check("body carries its keys", MARK.search(body([stale], "u")).group(1), json.dumps([key(stale)], ensure_ascii=False))
     print("ALL PASS" if ok else "SOME FAILED")
     return 0 if ok else 1

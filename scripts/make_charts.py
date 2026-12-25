@@ -4,7 +4,8 @@ Usage: python scripts/make_charts.py <out_dir>
 
 Writes today.png (the latest value of each indicator in plain words), spiral.gif (monthly
 global temperature since 1940 as a spiral), tower.gif (the same temperatures by week as a
-turning 3D tower, one ring per year), race.gif (this year against the warmest year,
+turning 3D tower, one ring per year), globe.gif (the ocean's difference from normal on a
+turning Earth, see globe.py; the only chart that downloads something), race.gif (this year against the warmest year,
 year-to-date), sea_ice_year.gif (this year's sea ice drawn week by week) and
 air_temperature.png, sea_ice.png, sst.png, co2.png. The workflow pushes them to the `charts` branch, which the
 README links to, so they follow the data without adding images to the history of main.
@@ -26,6 +27,8 @@ from matplotlib.collections import PolyCollection  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
 from matplotlib.patheffects import withStroke  # noqa: E402
+
+from globe import globe_gif  # noqa: E402
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 GREY, RED, BLACK, BLUE = "#c4c4c4", "#d62728", "#222222", "#1f77b4"
@@ -454,6 +457,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     for draw in (today_card, spiral_gif, tower_gif, race_gif, sea_ice_gif, air_chart, sea_ice_chart, sst_chart, co2_chart):
         draw(out)
+    globe_gif(out, DATA)
     for p in sorted(out.iterdir()):
         print(f"{p.name}: {p.stat().st_size / 1e3:.0f} kB")
 

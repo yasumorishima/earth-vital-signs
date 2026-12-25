@@ -7,7 +7,8 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 - `scripts/make_kaggle_meta.py`: `kaggle/dataset-metadata.json` と `kaggle/settings.json` を生成し、CSV の列と食い違えば失敗。
 - `scripts/kaggle_published.py`: Kaggle 最新版の版メモ `(commit <sha>)` とリポジトリを比べ、`behind=true|false` を出す。
 - `scripts/make_charts.py`: README の図を描く。today.png(各指標の最新値と同じ暦日での順位を平易な言葉で並べたカード)、spiral.gif(温度スパイラル)、tower.gif(週ごとの気温を 1 年 1 周で積んだ、回る 3D の塔)、race.gif、sea_ice_year.gif(今年の海氷を週ごとに描く)、気温・海氷・海面水温・CO2 の PNG。ワークフローの最後のステップが `charts` ブランチに1コミットで force push し、README は raw.githubusercontent.com の `charts/` を参照する(main の履歴に画像をためないため)。
-- テスト(ネット不要、CI でも実行): `python scripts/test_get.py`、`python scripts/test_derived.py`。
+- `scripts/globe.py`: README の回る地球儀(globe.gif)。図の中でこれだけが通信する(NCEI の日別格子 1 ファイル)。平年値は `scripts/sst_normal_1991_2020.npz`(`make_sst_normal.py` で一度だけ作った。3.5 GB 取るので再実行しない)。
+- テスト(ネット不要、CI でも実行): `python scripts/test_get.py`、`python scripts/test_derived.py`、`python scripts/test_globe.py`(図の手順の直前。データの更新を止めないため)。
 - `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。Kaggle 上のノートブックは 5 本(a first look、today's records、hottest year、El Nino、Climate in 3D)。一度送れば終わりで、再実行しない(2026-12-04 まではデータ公開のたびに再実行していた。a first look は 2026-12-02 に追加。`notebooks/` 直下の kernel-metadata.json がそれ)。`mutants_derived.py` はゲートの効き目検査(要ネット)。
 
 ## ワークフロー `.github/workflows/update.yml`
@@ -178,6 +179,13 @@ Anthropic「Building strong safety evaluations」(2026-11-13)の教訓を、こ�
 - 確かめたこと:手元で Plotly 7.2.0 と 5.24.1 の両方で最後まで動き、4 図を画像で見た。Kaggle へは非公開(`is_private: true`)で 1 回だけ送り、COMPLETE(ログにエラーなし、数値は手元と同じ)。公開は持ち主が Kaggle の画面で行う(再実行は要らない)。README の表には、公開されてから足す。
 - **2026-12-24 に Version 2 で公開**(持ち主の承認で、送り直しは 1 回だけ)。Version 1 は 4 図とも空白だった(`Plotly is not defined`)。Kaggle での出力が Plotly 5.24.1 の Colab 用の形になっていて(`google.colab` が読み込めるためと思われる)、require.js のある Kaggle のページでは描けない。`pio.renderers.default = "kaggle"` を指定して直した。
 - 画像への書き出しや単独の HTML では、この不具合は見つからない。Plotly のノートブックを送る前は、nbconvert の classic テンプレート(require.js 入り)の HTML を WebGL の出るブラウザで開く。`go.Surface` の `text` はリストのリストだと、触れたときに 1 文字しか出ない(numpy の 2 次元配列で渡す)。
+
+### 2026-12-25 README 用に、海面水温の平年差を塗った回る地球儀(globe.gif)を足した
+- 持ち主の希望「立体的な地図とか地球とかも使わないの?」。先に指で回せる試作(claude.ai の非公開ページ「海の熱の地球儀」、データは 12/22 で固定)を見せた。
+- `data/` には海域の平均しかないので、`sst_daily.csv` の最終日と同じ日の NCEI の格子を取る。11 海域の平均が表と 0.005℃ 以内で合うときだけ描く。合わない、取れないときは charts ブランチの前の絵を残し、`KEPT` の行を出して `source_alert.py` がイシューにする(前の絵が 14 日より古ければ「対応が必要」)。通信は 1 回 90 秒で打ち切る。
+- NCEI のファイルに入っている平年差は 1971-2000 年基準なので使わない。1991-2020 年の 5 日おき 73 日×30 年から、0.5 度の平年値を平均と 4 次までの季節の波で作った(2.0 MB)。
+- 確かめたこと:2026 年の 18 日で、格子の海域平均は表と差 0.0000。平年差のずれは最大 0.14℃(ニーニョ1+2。表の平年値は 1 日ごとの平均なので、その分のむらが主)。違う日のファイル、サーバー停止、前の絵なし、20 日遅れの 4 通りで、期待どおりの動きをした。
+- 作っていないサブエージェントのレビューで直した点:ごく遅いサーバーで run が止まり続ける穴、色の端の表示(「+5 °C or more」)、縁からはみ出す地名、地球儀の通信エラーが charts の push 失敗の判定を「放置でよい」に変えること。
 
 ## 一時ファイルの置き方（2026-12-20）
 
