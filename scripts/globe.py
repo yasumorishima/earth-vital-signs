@@ -1,8 +1,9 @@
 """globe.gif for the README: the ocean's difference from normal on a turning Earth.
 
-data/ holds regional means only, so the map comes from one more file: NCEI's OISST v2.1 grid for the
-last day of data/sst_daily.csv. It is drawn only if its regional means equal that table's row, so the
-globe never disagrees with the published numbers. If the file cannot be had or does not match, the
+data/ holds regional means only, so the map comes from NCEI's OISST v2.1 grids for the last 7 days of
+data/sst_daily.csv, averaged to even out the weather of single days. It is drawn only if each day's
+regional means equal that table's row, so the globe never disagrees with the published numbers. If a
+file cannot be had or does not match, the
 globe already on the `charts` branch is kept and a line starting with KEPT is printed, which
 scripts/source_alert.py turns into an issue. The normal is scripts/sst_normal_1991_2020.npz
 (made once by make_sst_normal.py).
@@ -14,6 +15,7 @@ import io
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +26,8 @@ from make_sst_normal import OUT as NORMAL, SCALE, URL, halve, terms, year_part
 
 OLD = "https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/globe.gif"
 MAX_AGE = 14         # days a kept globe may lag the table before it needs action
-SIZE, TILT = 440, 12  # globe diameter in pixels, degrees north the viewer looks down from
+DAYS = 7
+SIZE, TILT = 400, 12  # globe diameter in pixels, degrees north the viewer looks down from
 STOPS = [(-5, "#123f7c"), (-2.5, "#5fa3cf"), (0, "#efe9dc"), (2.5, "#e98a5e"), (5, "#a3122f")]
 LAND, ICE = (110, 115, 118), (255, 255, 255)
 SHADES = 0.72 + 0.28 * np.arange(9) / 8  # darker towards the rim, in steps
@@ -54,16 +57,19 @@ def fetch(url: str, tries: int = 2, limit: float = 90) -> bytes:
             time.sleep(10 * n)
 
 
-def day_grid(day: pd.Timestamp, get=fetch) -> tuple[np.ndarray, np.ndarray]:
-    """(sea surface temperature, sea ice share) of the day, 0.25 degrees, south first, from 0E."""
-    import netCDF4
+def day_file(day: pd.Timestamp, get=fetch) -> bytes:
     url = URL.format(d=day)
     try:
-        raw = get(url.removesuffix(".nc") + "_preliminary.nc")
+        return get(url.removesuffix(".nc") + "_preliminary.nc")
     except urllib.error.HTTPError as e:  # NCEI renames a day's file once it is final
         if e.code != 404:
             raise
-        raw = get(url)
+        return get(url)
+
+
+def read_grid(raw: bytes) -> tuple[np.ndarray, np.ndarray]:
+    """(sea surface temperature, sea ice share), 0.25 degrees, south first, from 0E."""
+    import netCDF4
     with netCDF4.Dataset("m", memory=raw) as ds:
         return tuple(np.ma.filled(ds[v][0, 0].astype("f8"), np.nan) for v in ("sst", "ice"))
 
@@ -80,6 +86,19 @@ def anomaly(sst: np.ndarray, day: pd.Timestamp) -> np.ndarray:
     coef = np.load(NORMAL)["coef"]
     normal = np.tensordot(terms(year_part(day)), np.where(coef == -32768, np.nan, coef / SCALE), 1)
     return halve(sst) - normal
+
+
+def week_map(rows: pd.DataFrame, get=fetch) -> tuple[np.ndarray, np.ndarray]:
+    """Mean difference from normal and mean ice share over the days of `rows`, each checked first."""
+    with ThreadPoolExecutor(4) as pool:
+        files = list(pool.map(lambda d: day_file(d, get), rows.date))
+    anom = ice = 0.0
+    for (_, row), raw in zip(rows.iterrows(), files):
+        sst, share = read_grid(raw)
+        check_day(sst, row)
+        anom = anom + anomaly(sst, row.date) / len(rows)
+        ice = ice + np.nan_to_num(share) / len(rows)
+    return anom, halve(ice)
 
 
 def view(turn: float, size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -138,7 +157,7 @@ def paint(anom: np.ndarray, ice: np.ndarray) -> np.ndarray:
     return rgb
 
 
-def render(anom: np.ndarray, ice: np.ndarray, day: pd.Timestamp, frames: int = 60):
+def render(anom: np.ndarray, ice: np.ndarray, day: pd.Timestamp, frames: int = 45):
     """The frames as PIL images: a turning globe under a title, with a colour bar."""
     import matplotlib
     from PIL import Image, ImageDraw, ImageFont
@@ -146,13 +165,13 @@ def render(anom: np.ndarray, ice: np.ndarray, day: pd.Timestamp, frames: int = 6
 
     def font(n, bold=False):
         return ImageFont.truetype(str(fonts / ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")), n)
-    w, h, top, left = 500, 590, 62, (500 - SIZE) // 2
+    w, h, top, left = 460, 550, 62, (460 - SIZE) // 2
     base = Image.new("RGB", (w, h), "white")
     d = ImageDraw.Draw(base)
-    d.text((w / 2, 20), "How much warmer is the ocean than normal?", "#222222", font(18, True), "mm")
-    d.text((w / 2, 44), f"{day.day} {day:%b %Y}, against 1991-2020", "#444444", font(14), "mm")
+    d.text((w / 2, 20), "How much warmer is the ocean than normal?", "#222222", font(17, True), "mm")
+    d.text((w / 2, 44), f"mean of the {DAYS} days to {day.day} {day:%b %Y}, against 1991-2020", "#444444", font(14), "mm")
     bar = paint(np.arange(-4.75, 5, 0.5)[None], np.zeros((1, 20))).astype("u1")
-    x0, y0, bw = 130, top + SIZE + 14, 240
+    x0, y0, bw = 110, top + SIZE + 14, 240
     base.paste(Image.fromarray(bar).resize((bw, 13), Image.Resampling.NEAREST), (x0, y0))
     for k, txt in ((0, "-5 °C or less"), (0.5, "normal"), (1, "+5 °C or more")):
         d.text((x0 + k * bw, y0 + 24), txt, "#444444", font(13), "mm")
@@ -205,7 +224,7 @@ def save(pics: list, day: pd.Timestamp, path: Path) -> None:
     pal = Image.new("P", (1, 1))
     pal.putpalette(np.rint(colours).astype("u1").tobytes())
     q = [p.quantize(palette=pal, dither=Image.Dither.NONE) for p in pics]
-    q[0].save(path, save_all=True, append_images=q[1:], duration=[1500] + [120] * (len(q) - 1), loop=0,
+    q[0].save(path, save_all=True, append_images=q[1:], duration=[1500] + [160] * (len(q) - 1), loop=0,
               comment=f"{day:%Y-%m-%d}".encode())
 
 
@@ -225,12 +244,11 @@ def keep_old(path: Path, day: pd.Timestamp, get=fetch) -> str:
 
 def globe_gif(out: Path, data: Path, get=fetch) -> None:
     table = pd.read_csv(data / "sst_daily.csv", parse_dates=["date"], low_memory=False)
-    row = table.iloc[-1]
-    day = row.date
+    rows = table.iloc[-DAYS:]
+    day = rows.date.iloc[-1]
     try:
-        sst, ice = day_grid(day, get)
-        check_day(sst, row)
-        save(render(anomaly(sst, day), halve(ice), day), day, out / "globe.gif")
+        anom, ice = week_map(rows, get)
+        save(render(anom, ice, day), day, out / "globe.gif")
     except Exception as e:  # the other charts must still be pushed
         print(f"globe.gif: {type(e).__name__}: {e}", flush=True)
         print("KEPT", keep_old(out / "globe.gif", day, get), flush=True)

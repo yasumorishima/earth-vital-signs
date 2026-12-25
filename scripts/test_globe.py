@@ -78,17 +78,13 @@ def server(have):
         asked.append(url.rsplit("/", 1)[1])
         if asked[-1] not in have:
             raise urllib.error.HTTPError(url, 404, "Not Found", {}, io.BytesIO())
-        raise KeyError("found")  # stop before the file is opened
+        return b"found"
     return get, asked
 
 
 for have in ("oisst-avhrr-v02r01.20261222_preliminary.nc", "oisst-avhrr-v02r01.20261222.nc"):
     get, asked = server([have])
-    try:
-        globe.day_grid(pd.Timestamp("2026-12-22"), get)
-    except KeyError:
-        pass
-    check(f"finds {have}", asked[-1] == have)
+    check(f"finds {have}", globe.day_file(pd.Timestamp("2026-12-22"), get) == b"found" and asked[-1] == have)
 
 
 # a server that trickles must be given up on, and a cut download must not pass as whole
