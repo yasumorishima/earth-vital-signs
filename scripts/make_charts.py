@@ -414,7 +414,7 @@ def tower_gif(out: Path) -> None:
         sheet.paste(p, (i * w, 0))
     palette = sheet.quantize(96)
     colours = np.array(palette.getpalette()).reshape(-1, 3)
-    colours[colours.sum(axis=1).argmax()] = 255  # the background stays pure white
+    colours[colours.min(axis=1) > 244] = 255  # the background stays pure white
     palette.putpalette(colours.astype("u1").tobytes())
     pics = [p.quantize(palette=palette, dither=Image.Dither.NONE) for p in pics]
     pics[0].save(out / "tower.gif", save_all=True, append_images=pics[1:], duration=120, loop=0)
