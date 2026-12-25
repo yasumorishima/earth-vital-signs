@@ -196,6 +196,7 @@ Anthropic「Building strong safety evaluations」(2026-11-13)の教訓を、こ�
 - 公開は `update.yml` の `site` ジョブ(`actions/deploy-pages`)。`GITHUB_TOKEN` で `charts` に push しても Pages は更新されない(公式文書)ので、「Deploy from a branch」は使わない。Pages を有効にするのは持ち主の操作(Settings → Pages → Source → GitHub Actions)。有効になるまでは `has_pages` を見て飛ばす。
 - 地球儀を描けない日は、前の日のページのデータも絵と一緒に残す。`site` ジョブは 1 回やり直し、それでも失敗したら run が赤くなる(データと図は更新済み。イシューには載らない)。
 - レビューで直した点:枠を動かすと嘘になる説明文、背面に回ったスマホで絵が消える(WebGL の描画権を失う)、古い Safari で棒が見えない(`light-dark()`)、CDN が塞がれると読み込み中のまま、横長の小さい画面で操作ボタンがはみ出す、1 月初めに今年の線が出ない、ラニーニャのときの「44 番目に暖かい」。
+- 確認済み:12/25 13:55 UTC の run #261(PR #50 後の最初の定期実行)は成功し、`site` ジョブも 1 回目で通った。`KEPT` なし、`test_globe` は ALL PASS。公開された globe.html と tower.html を iPhone SE・iPhone 13(模擬)とパソコンの幅で開き、回す・拡大・縦スクロール・全ボタンが動いた。それから README に地球儀の節を足し、地球儀と塔の絵からページへリンクした。Safari そのものでは見ていない。
 
 ## 一時ファイルの置き方（2026-12-20）
 

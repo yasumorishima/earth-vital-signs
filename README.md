@@ -8,7 +8,7 @@
 
 ---
 
-## The story in four pictures
+## The story in five pictures
 
 ### 1. The planet keeps getting warmer
 
@@ -18,23 +18,29 @@ Each loop is one year, January at the top, going round like a clock. The further
 
 The same temperatures in 3D, week by week:
 
-<p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/tower.gif" alt="A turning 3D tower of weekly global temperature since 1940, one ring per year, narrow and blue at the bottom, wide and red at the top" width="420"></p>
+<p align="center"><a href="https://yasumorishima.github.io/earth-vital-signs/tower.html"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/tower.gif" alt="A turning 3D tower of weekly global temperature since 1940, one ring per year, narrow and blue at the bottom, wide and red at the top" width="420"></a><br><b><a href="https://yasumorishima.github.io/earth-vital-signs/tower.html">▶ Turn the tower yourself</a></b></p>
 
 Each ring is again one year, now stacked with 1940 at the bottom and this year on top. The wider and redder the ring, the warmer the week. The black line is this year so far, with a gap for the weeks still to come; the dashed ring is **+1.5 °C**.
 
-### 2. Will this year be the hottest ever measured?
+### 2. Where the ocean is warmer than normal
+
+<p align="center"><a href="https://yasumorishima.github.io/earth-vital-signs/globe.html"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/globe.gif" alt="A turning globe showing where the sea surface is warmer (red) or colder (blue) than the 1991-2020 normal for the date" width="460"></a><br><b><a href="https://yasumorishima.github.io/earth-vital-signs/globe.html">▶ Turn the globe yourself</a></b></p>
+
+The latest week of ocean surface temperature, compared with the 1991-2020 average for the same time of year. Red water is warmer than normal, blue is colder. The box marks the stretch of the Pacific that forecasters watch for El Niño: during an El Niño it turns red, during its opposite, La Niña, blue. The newest days can still be revised slightly.
+
+### 3. Will this year be the hottest ever measured?
 
 <p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/race.gif" alt="This year's average temperature so far, racing the warmest year on record week by week" width="640"></p>
 
 The red line is this year's average temperature so far; the black line is the record year at the same point. Wherever red is above black, this year is ahead.
 
-### 3. Polar sea ice is running low
+### 4. Polar sea ice is running low
 
 <p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/sea_ice_year.gif" alt="This year's Arctic and Antarctic sea ice drawn week by week over every year since 1979" width="100%"></p>
 
 Each grey line is one year since 1979. Sea ice grows in winter and melts in summer, so the lines rise and fall. The red line is this year: the lower it runs, the less ice there is than usual for that date.
 
-### 4. The cause: CO₂ keeps climbing
+### 5. The cause: CO₂ keeps climbing
 
 <p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/co2.png" alt="Daily CO2 measured at Mauna Loa, Hawaii, since 1974, rising every year" width="100%"></p>
 
