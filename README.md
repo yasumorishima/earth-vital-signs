@@ -32,13 +32,13 @@ The latest week of ocean surface temperature, compared with the 1991-2020 averag
 
 <p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/race.gif" alt="This year's average temperature so far, racing the warmest year on record week by week" width="640"></p>
 
-The red line is this year's average temperature so far; the black line is the record year at the same point. Wherever red is above black, this year is ahead.
+The red line is this year's average temperature so far; the black line is the record year at the same point. Wherever red is above black, this year is ahead. During most of January the chart still shows the year before.
 
 ### 4. Polar sea ice is running low
 
 <p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/sea_ice_year.gif" alt="This year's Arctic and Antarctic sea ice drawn week by week over every year since 1979" width="100%"></p>
 
-Each grey line is one year since 1979. Sea ice grows in winter and melts in summer, so the lines rise and fall. The red line is this year: the lower it runs, the less ice there is than usual for that date.
+Each grey line is one year since 1979. Sea ice grows in winter and melts in summer, so the lines rise and fall. The red line is this year: the lower it runs, the less ice there is than usual for that date. In January, before there is enough of the new year to draw, the chart still shows the year before.
 
 ### 5. The cause: CO₂ keeps climbing
 

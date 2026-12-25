@@ -201,12 +201,25 @@ def years_on_record(df: pd.DataFrame, col: str, day: pd.Timestamp) -> int:
     return int(same.sum())
 
 
+def nth(n: int) -> str:
+    """1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st, 22nd ..."""
+    return f"{n}" + ("th" if n % 100 in (11, 12, 13) else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th"))
+
+
 def ordinal(n: int) -> str:
-    return {1: "highest", 2: "2nd highest", 3: "3rd highest"}.get(n, f"{n}th highest")
+    return "highest" if n == 1 else f"{nth(n)} highest"
 
 
 def lowest(n: int) -> str:
-    return {1: "lowest", 2: "2nd lowest", 3: "3rd lowest"}.get(n, f"{n}th lowest")
+    return "lowest" if n == 1 else f"{nth(n)} lowest"
+
+
+def ice_year(ice: pd.DataFrame) -> int:
+    """The year the sea ice animation shows: in January a few days say little, so it stays on the
+    year before until both hemispheres have 30 values (as race_gif does)."""
+    y = int(ice.date.dt.year.max())
+    have = ice[ice.date.dt.year == y].dropna(subset=["extent_mkm2"]).groupby("hemisphere").size()
+    return y if min(have.get("north", 0), have.get("south", 0)) >= 30 else y - 1
 
 
 def today_card(out: Path) -> None:
@@ -426,7 +439,7 @@ def sea_ice_gif(out: Path) -> None:
     """This year's Arctic and Antarctic sea ice drawn week by week over every year since 1979."""
     every = pd.read_csv(DATA / "sea_ice_extent_daily.csv", parse_dates=["date"])
     ice = every[every.date.dt.year >= 1979]  # grey lines: complete years only
-    y = int(ice.date.dt.year.max())
+    y = ice_year(ice)
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.8))
     fig.subplots_adjust(left=0.07, right=0.98, top=0.84, bottom=0.1, wspace=0.18)  # fixed frame
     cur, lines, rank_txt = {}, {}, {}
