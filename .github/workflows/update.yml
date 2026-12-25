@@ -142,6 +142,12 @@ jobs:
           # the CLI can print a rejected upload and still exit 0
           if grep -qiE "error|unsuccessful" kaggle.log; then exit 1; fi
 
+      # Here and not with the other tests, so that a problem with the picture cannot hold back the data
+      - name: Test the README globe (geometry, colours, check against the table)
+        id: test_globe
+        if: steps.build.outputs.skipped != 'true'
+        run: python scripts/test_globe.py
+
       # The README charts are drawn from the data on main and pushed to the `charts` branch as a
       # single commit that replaces the previous one, so daily images never pile up in history.
       # This runs last: a failure here cannot hold back the data or the Kaggle version.
