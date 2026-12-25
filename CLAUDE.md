@@ -8,6 +8,7 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 - `scripts/kaggle_published.py`: Kaggle 最新版の版メモ `(commit <sha>)` とリポジトリを比べ、`behind=true|false` を出す。
 - `scripts/make_charts.py`: README の図を描く。today.png(各指標の最新値と同じ暦日での順位を平易な言葉で並べたカード)、spiral.gif(温度スパイラル)、tower.gif(週ごとの気温を 1 年 1 周で積んだ、回る 3D の塔)、race.gif、sea_ice_year.gif(今年の海氷を週ごとに描く)、気温・海氷・海面水温・CO2 の PNG。ワークフローの最後のステップが `charts` ブランチに1コミットで force push し、README は raw.githubusercontent.com の `charts/` を参照する(main の履歴に画像をためないため)。
 - `scripts/globe.py`: README の回る地球儀(globe.gif)。図の中でこれだけが通信する(NCEI の日別格子、直近 7 日分)。平年値は `scripts/sst_normal_1991_2020.npz`(`make_sst_normal.py` で一度だけ作った。3.5 GB 取るので再実行しない)。
+- `web/`: 手で回せる 3D ページ(地球儀 globe.html、気候の塔 tower.html、three.js r128 を同梱)。毎日のデータは `scripts/web_pages.py` が作る(tower.json、grid.png、globe.json)。README は JavaScript を動かせないので、絵からこのページへリンクする。
 - テスト(ネット不要、CI でも実行): `python scripts/test_get.py`、`python scripts/test_derived.py`、`python scripts/test_globe.py`(図の手順の直前。データの更新を止めないため)。
 - `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。Kaggle 上のノートブックは 5 本(a first look、today's records、hottest year、El Nino、Climate in 3D)。一度送れば終わりで、再実行しない(2026-12-04 まではデータ公開のたびに再実行していた。a first look は 2026-12-02 に追加。`notebooks/` 直下の kernel-metadata.json がそれ)。`mutants_derived.py` はゲートの効き目検査(要ネット)。
 
@@ -36,6 +37,7 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 ## 作業ルール
 - 返答は日本語。PR を作ってマージまでしてよい(squash)。
 - データを守るゲートや「失敗したら何も書かない」性質は弱めない。
+- ほかのセッション(ローカルなど)への依頼文や報告文は、1 行目で名乗る:「earth-vital-signs のクラウドセッションの Claude からです」、自分のセッション ID(`session_...`)、URL(`https://claude.ai/code/session_...`)。ID は今のセッションのものを書く(コミットの `Claude-Session:` 行と同じ)。持ち主に何度も言われたのに書き残していなかった(2026-12-25)。
 - コンペ以外のノートブック(このリポジトリの 5 本)は、一度 Kaggle に送ったら再実行しない。データが新しくなっても動かさない。Kaggle の CPU 枠はコンペのノートブックのもの。送り直すのは、持ち主が頼んだときだけ。
 
 ## 経緯(2026-10)
@@ -188,6 +190,12 @@ Anthropic「Building strong safety evaluations」(2026-11-13)の教訓を、こ�
 - 作っていないサブエージェントのレビューで直した点:ごく遅いサーバーで run が止まり続ける穴、色の端の表示(「+5 °C or more」)、縁からはみ出す地名、地球儀の通信エラーが charts の push 失敗の判定を「放置でよい」に変えること。
 - 同じ日の 2 回目の変更:1 日分だと天気のむらが映る(7 日平均との差は面積平均の rms で 0.26℃、最大 4.4℃)ので、直近 7 日の平均にした。7 日とも表と照合し、1 日でも合わなければ前の絵を残す。重さは 2 MB 以下を目標にして 3.1 → 1.9 MB。本番と同じ Python 3.12 と指定の版で、図の手順を push の手前まで動かした。
 - 持ち主の指摘「弱いところ、確かめてないところは、なんで後回しなの?」。1 回目は、今直せる弱い所まで「弱い所」と書いて渡していた。下の決まりに 1 行足した。
+
+### 2026-12-25 手で回せる 3D ページ(GitHub Pages)を足した
+- 持ち主の希望「github の画像は3D化しないの?グリグリ動かせたりするとなおいい」。README の中では動かせないので、絵を押すとページが開く形にした。
+- 公開は `update.yml` の `site` ジョブ(`actions/deploy-pages`)。`GITHUB_TOKEN` で `charts` に push しても Pages は更新されない(公式文書)ので、「Deploy from a branch」は使わない。Pages を有効にするのは持ち主の操作(Settings → Pages → Source → GitHub Actions)。有効になるまでは `has_pages` を見て飛ばす。
+- 地球儀を描けない日は、前の日のページのデータも絵と一緒に残す。`site` ジョブは 1 回やり直し、それでも失敗したら run が赤くなる(データと図は更新済み。イシューには載らない)。
+- レビューで直した点:枠を動かすと嘘になる説明文、背面に回ったスマホで絵が消える(WebGL の描画権を失う)、古い Safari で棒が見えない(`light-dark()`)、CDN が塞がれると読み込み中のまま、横長の小さい画面で操作ボタンがはみ出す、1 月初めに今年の線が出ない、ラニーニャのときの「44 番目に暖かい」。
 
 ## 一時ファイルの置き方（2026-12-20）
 

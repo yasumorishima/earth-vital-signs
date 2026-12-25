@@ -36,6 +36,7 @@ STEP_NAMES = {
     "test_alert": "テスト(source_alert.py --self-test)", "build": "Build and gate(build.py)",
     "commit": "Commit data", "kaggle": "Kaggle の確認", "publish": "Kaggle への公開",
     "test_globe": "テスト(test_globe.py)", "charts": "README の図",
+    "pages_on": "GitHub Pages の確認", "pages_pack": "3D ページの梱包",
 }
 # a dropped connection, a timeout or a 5xx from GitHub, PyPI or Kaggle: the next run retries
 TRANSIENT = re.compile(r"(HTTP|status|error)\D{0,12}\b(50[0-4]|429)\b|\b(50[0-4]|429) (Server Error|"
@@ -73,6 +74,8 @@ def classify(sid: str | None, log: str) -> tuple[str, str]:
         return "失敗した手順が分からない", ACT
     if sid.startswith("test_"):
         return "テストの失敗(コードか依存の変化)", ACT
+    if sid.startswith("pages_"):
+        return "GitHub への問い合わせか受け渡しの失敗(データと README の図は更新済み。続くなら対応)", LEAVE
     if sid == "build":
         if any(ln.startswith("FAIL ") for ln in log.splitlines()):
             return "ゲートが FAIL(データの中身が基準を外れた。何も書いていない)", ACT
