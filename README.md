@@ -26,7 +26,7 @@ Each ring is again one year, now stacked with 1940 at the bottom and this year o
 
 <p align="center"><a href="https://yasumorishima.github.io/earth-vital-signs/globe.html"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/globe.gif" alt="A turning globe showing where the sea surface is warmer (red) or colder (blue) than the 1991-2020 normal for the date" width="460"></a><br><b><a href="https://yasumorishima.github.io/earth-vital-signs/globe.html">▶ Turn the globe yourself</a></b></p>
 
-The latest week of ocean surface temperature, compared with the 1991-2020 average for the same time of year. Red water is warmer than normal, blue is colder. The box marks the stretch of the Pacific that forecasters watch for El Niño: during an El Niño it turns red, during its opposite, La Niña, blue. The newest days can still be revised slightly.
+The latest week of ocean surface temperature, compared with the 1991-2020 average for the same time of year. Red water is warmer than normal, blue is colder. The box marks the stretch of the Pacific that forecasters watch for El Niño: during an El Niño it turns red, during its opposite, La Niña, blue. The newest two to three weeks can still be revised.
 
 ### 3. Will this year be the hottest ever measured?
 
@@ -73,7 +73,7 @@ flowchart LR
     C -- any fails --> E["🛑 Nothing changes<br/>yesterday's data stays"]
 ```
 
-The checks matter: if a source sends a broken file, the update stops instead of publishing wrong numbers. [How each update is checked](#how-each-update-is-checked) lists them.
+The checks matter: if a source sends a broken file, the update stops instead of publishing wrong numbers. If the ocean temperature source is down, its last good numbers stay and everything else is still updated. [How each update is checked](#how-each-update-is-checked) lists them.
 
 ## Explore it yourself, no installation needed
 
@@ -107,7 +107,7 @@ You can also download the CSV files below and open them in Excel or Google Sheet
 | [`data/climate_drivers_monthly.csv`](data/climate_drivers_monthly.csv) | Greenhouse gas effective radiative forcing (CO2, CH4, N2O; NOAA AGGI expressions), total solar irradiance (NOAA CDR), PDO (NOAA NCEI) | 1854-01 |
 | [`data/climate_monthly_panel.csv`](data/climate_monthly_panel.csv) | Everything above as monthly columns, one row per month | 1950-01 |
 
-Column-by-column descriptions are in [`kaggle/settings.json`](kaggle/settings.json) (generated with the Kaggle metadata by `scripts/make_kaggle_meta.py`, which fails if a description and the data disagree). The latest dates are in [`data/summary.json`](data/summary.json). The charts are drawn by [`scripts/make_charts.py`](scripts/make_charts.py) and pushed to the [`charts`](../../tree/charts) branch, replacing the previous set.
+Column-by-column descriptions are in [`kaggle/settings.json`](kaggle/settings.json) (generated with the Kaggle metadata by `scripts/make_kaggle_meta.py`, which fails if a description and the data disagree). The latest dates are in [`data/summary.json`](data/summary.json). The charts are drawn by [`scripts/make_charts.py`](scripts/make_charts.py) (the globe by [`scripts/globe.py`](scripts/globe.py)) and pushed to the [`charts`](../../tree/charts) branch, replacing the previous set. The [globe](https://yasumorishima.github.io/earth-vital-signs/globe.html) and [tower](https://yasumorishima.github.io/earth-vital-signs/tower.html) you can turn are in [`web/`](web) and get the same data after each update.
 
 The El Niño strength on the check-up card uses the customary ONI bands (weak 0.5, moderate 1.0, strong 1.5, very strong 2.0 °C); NOAA CPC's official episode rule is in `enso_monthly.csv`.
 
@@ -127,10 +127,12 @@ Ranks and record flags compare a value with the same calendar day of its own yea
 - Dates are unique; the daily SST and air temperature series have no missing days and every region is defined every day.
 - Values are inside a plausible physical range.
 - The latest date is recent, so a source that silently stopped is flagged (as a warning, recorded in `summary.json` under `stale_sources`).
-- Every row already published that is older than the revision window is still present and unchanged, in every published column. New columns may be added; none may be dropped. Sources revise recent values (preliminary SST for about two weeks, CO2 after calibration), so only older rows are frozen. NOAA GML says its greenhouse gas values may be revised slightly after quality control, so in that table each update may move an older value by at most 0.2 ppm (CO2), 0.5 ppb (CH4), 0.05 ppb (N2O) or 0.03 ppt (SF6). If a source reprocesses its history beyond that, the update stops for a human to look. NOAA CPC re-normalizes its indices, so for those tables only the rows are guaranteed.
+- The ocean temperature file is taken from a second NOAA PSL server when the first is down. If neither answers, the published table is kept with a warning while the other tables are updated; once it is more than 14 days old, the update stops. Warnings and failed updates open an [issue](../../issues?q=label%3Asource-alert), which closes when an update runs clean.
+- Every row already published that is older than the revision window is still present and unchanged, in every published column. New columns may be added; none may be dropped. Sources revise recent values (preliminary SST for about two to three weeks, CO2 after calibration), so only older rows are frozen. NOAA GML says its greenhouse gas values may be revised slightly after quality control, so in that table each update may move an older value by at most 0.2 ppm (CO2), 0.5 ppb (CH4), 0.05 ppb (N2O) or 0.03 ppt (SF6). If a source reprocesses its history beyond that, the update stops for a human to look. NOAA CPC re-normalizes its indices, so for those tables only the rows are guaranteed.
 - SST means are computed here from the full 0.25-degree OISST v2.1 grid (cos-latitude weights, ocean cells only). Each run recomputes one finalized day from NCEI's separate per-day file and requires the same means for all 11 regions to within 0.005 C, compares the 7-day means of the four Niño boxes with NOAA CPC's weekly Niño SST over the last year, and compares the 60S-60N anomaly with ERA5's independent SST (Copernicus Climate Pulse).
 - The derived columns are checked against what their publishers print. The anomaly above 1850-1900 uses C3S's day-of-year offset (0.88 + 0.05 sin + 0.07 cos, 0.79-0.97 C); its yearly means must reproduce C3S's published 1.48 C (2023), 1.60 C (2024) and 1.47 C (2025), and the offset's peak and dip must fall in the months C3S states. The El Niño / La Niña episodes must match the colours of CPC's own ONI and RONI tables (a difference is allowed only at a value of exactly +-0.45, which CPC rounds from more digits than it publishes, or where a run is still open). The annual means of the greenhouse gas forcing must reproduce NOAA's AGGI table within 0.004 W m-2. The solar irradiance years already published must come back unchanged when re-downloaded.
 - `scripts/test_get.py` runs first and checks that the downloader fails closed on a 404, a server that ignores HTTP Range, and a file replaced mid-download, and resumes dropped connections to the exact bytes. `scripts/test_derived.py` checks the offset, the episode rule, the CPC table parser, the year-to-date means and the forcing expressions against values worked out by hand.
+- The globe is drawn from NCEI's daily grids, and only if the regional means of all 7 days match `sst_daily.csv` to within 0.005 C; otherwise the previous globe stays. `scripts/test_globe.py` checks this before each drawing.
 
 </details>
 
