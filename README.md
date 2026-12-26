@@ -4,7 +4,7 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/today.png" alt="Today's air temperature, ocean temperature, Arctic and Antarctic sea ice, CO2 and El Niño, each ranked against the same day in earlier years" width="100%"></p>
 
-<p align="center"><sub>Every picture on this page is redrawn automatically after each daily update. "Highest for 1 Dec in 87 years" means that, of the 87 years with a value for 1 December, none was warmer.</sub></p>
+<p align="center"><sub>Every picture on this page is redrawn automatically after each daily update. "Highest for 1 Dec in 87 years" means that, of the 87 years with a value for 1 December, none was warmer. In the first weeks of January, the pictures that follow "this year" still show last year.</sub></p>
 
 ---
 
