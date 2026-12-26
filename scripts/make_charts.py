@@ -385,18 +385,20 @@ def tower_gif(out: Path) -> None:
     ax.axis("off")
     surface = PolyCollection([], linewidths=0.3)
     ax.add_collection(surface)
-    newest = place(v[-1], n - 1, np.arange(53))
-    limit = place(1.5, n - 1, np.arange(53))
+    # a new year gets the black line once it has 3 weeks; until then last year keeps it
+    top = n - 1 if np.isfinite(grid.to_numpy()[-1]).sum() >= 3 else n - 2
+    newest = place(v[top], top, np.arange(53))
+    limit = place(1.5, top, np.arange(53))
     (limit_line,) = ax.plot([], [], color="#222222", lw=1.2, ls="--")
     (newest_line,) = ax.plot([], [], color="#222222", lw=2.4)
-    rim = place(2.6, n - 1, np.arange(12) * 52 / 12 + 2)
+    rim = place(2.6, top, np.arange(12) * 52 / 12 + 2)
     months = [ax.text(0, 0, m, ha="center", va="center", fontsize=11, zorder=5,
                       path_effects=[withStroke(linewidth=3, foreground="white")]) for m in MONTHS[1]]
     for y in range(int(np.ceil(years[0] / 20)) * 20, years[-1] + 1, 20):
         z = ((y - years[0]) / n - 0.5) * height * np.cos(tilt)
         ax.text(1.97, z, str(y), ha="right", va="center", fontsize=11, color="#555555")
     fig.text(0.5, 0.95, "Global temperature above 1850-1900, week by week", ha="center", fontsize=13)
-    fig.text(0.02, 0.025, f"wider and redder = warmer\nblack line: {years[-1]} so far\ndashed: +1.5 °C", ha="left", fontsize=11,
+    fig.text(0.02, 0.025, f"wider and redder = warmer\nblack line: {years[top]}{" so far" if top == n - 1 else ""}\ndashed: +1.5 °C", ha="left", fontsize=11,
              color="#222222")
     fig.text(0.99, 0.01, f"ERA5 via Copernicus · {SOURCE}", ha="right", fontsize=8.5, color="#777777")
 
