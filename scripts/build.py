@@ -39,6 +39,8 @@ TODAY = dt.datetime.now(dt.timezone.utc).date()
 NSIDC = "https://noaadata.apps.nsidc.org/NOAA/G02135/{h}/daily/data/{H}_seaice_extent_daily_v4.0.csv"
 GML = "https://gml.noaa.gov/webdata/ccgg/trends/{gas}/{file}"
 PSL_SST = "https://psl.noaa.gov/thredds/fileServer/Datasets/noaa.oisst.v2.highres/sst.day.mean.{y}.nc"
+# the same file on PSL's other server: on 2026-12-24..26 THREDDS answered nothing while this one was current
+PSL_SST_2 = "https://downloads.psl.noaa.gov/Datasets/noaa.oisst.v2.highres/sst.day.mean.{y}.nc"
 NCEI_SST = ("https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpolation/"
             "v2.1/access/avhrr/{ym}/oisst-avhrr-v02r01.{ymd}.nc")
 # NCEP/NCAR Reanalysis 1 stopped on 2026-03-17 (PSL data notice), so air temperature comes from ERA5
@@ -441,7 +443,24 @@ def grid_year(y: int, tmp: Path, url: str, var: str, regions: dict, offset: floa
 KEPT_LIMIT_DAYS = 14
 
 
-def grid_years(name: str, url: str, var: str, regions: dict, offset: float, first_year: int,
+def grid_year_from(urls: tuple, y: int, tmp: Path, var: str, regions: dict, offset: float) -> pd.DataFrame:
+    """grid_year from the first server that serves the file. Only a refusal, a stall or a 404 moves on
+    to the next one; an error that could mean wrong bytes is raised. If none serves it, a refusal is
+    raised rather than a 404, because only 404 everywhere says that the file does not exist."""
+    failed = []
+    for url in urls:
+        try:
+            return grid_year(y, tmp, url, var, regions, offset)
+        except OSError as e:
+            gone = isinstance(e, urllib.error.HTTPError) and e.code == 404
+            if not (gone or _refused(e)):
+                raise
+            print(f"{var} {y}: {url.format(y=y)} not served ({e})", flush=True)
+            failed.append((gone, e))
+    raise min(failed, key=lambda f: f[0])[1]
+
+
+def grid_years(name: str, urls: tuple, var: str, regions: dict, offset: float, first_year: int,
                backfill_from: int | None, years_only: list[int] | None, tmp: Path) -> pd.DataFrame:
     """Recompute the current year (and the previous one until mid-February, to finalize its
     preliminary days), or the backfill years, and keep every other year from the committed history."""
@@ -458,11 +477,13 @@ def grid_years(name: str, url: str, var: str, regions: dict, offset: float, firs
     parts = []
     for y in years:
         try:
-            parts.append(grid_year(y, tmp, url, var, regions, offset))
+            parts.append(grid_year_from(urls, y, tmp, var, regions, offset))
         except OSError as e:  # urllib.error.HTTPError is an OSError
             # PSL creates the new year's file only once its first day exists (2027 was 404 on
             # 2026-10-03); for the first days of January the current year may not exist yet.
+            # Once the table has days of this year the file does exist, and skipping it would drop them.
             if (isinstance(e, urllib.error.HTTPError) and e.code == 404 and y == TODAY.year
+                    and not (pd.to_datetime(old.date).dt.year == y).any()
                     and TODAY.timetuple().tm_yday <= 10):
                 print(f"{var} {y}: no file yet (404); keeping earlier years", flush=True)
                 continue
@@ -479,7 +500,7 @@ def grid_years(name: str, url: str, var: str, regions: dict, offset: float, firs
             if not (backfill_from or years_only) and (_refused(e) or gone) and len(old):
                 why = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else "no progress"
                 last = pd.Timestamp(old.date.max()).date()
-                fresh(False, f"{name}: {url.format(y=y)} kept refusing ({why}); "
+                fresh(False, f"{name}: {urls[0].format(y=y)} kept refusing ({why}); "
                              f"keeping the committed table (last date {last})")
                 gate(lag_days(last) <= KEPT_LIMIT_DAYS,
                      f"{name}: kept table last date {last} within {KEPT_LIMIT_DAYS} days")
@@ -611,7 +632,7 @@ def cpc_weekly_check(df: pd.DataFrame) -> None:
 def sst(backfill_from: int | None, years_only: list[int] | None = None) -> pd.DataFrame:
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        df = grid_years("sst_daily", PSL_SST, "sst", REGIONS, 0.0, 1981, backfill_from, years_only, tmp)
+        df = grid_years("sst_daily", (PSL_SST, PSL_SST_2), "sst", REGIONS, 0.0, 1981, backfill_from, years_only, tmp)
         sst_crosscheck(df, tmp)
     daily_complete(df, "sst", "1981-09-01", REGIONS)
     df = add_anoms_and_ranks(df, REGIONS, ["world_60s_60n", "world_90s_90n"])
