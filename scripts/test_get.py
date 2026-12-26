@@ -152,7 +152,7 @@ def grid(name, err, expect, real_get=None, **kw):
     build.STALE.clear()
     build.FAIL.clear()
     try:
-        df = build.grid_years("t", "u{y}", "v", {"r": None}, 0.0, 2020, kw.get("backfill"), kw.get("only"), tmp)
+        df = build.grid_years("t", ("u{y}",), "v", {"r": None}, 0.0, 2020, kw.get("backfill"), kw.get("only"), tmp)
         res = ("KEPT" if list(df.columns) == ["date", "r"] and df.r.tolist() == [1.0, 2, 3, 4, 5]
                and len(build.STALE) == 1 and "bytes" not in build.STALE[0]
                else f"WRONG {list(df.columns)} stale={build.STALE}")
@@ -185,6 +185,69 @@ commit_table(14)
 grid("kept table exactly 14 days old passes", http(429), "KEPT")
 (data / "t.csv").unlink()
 grid("429 with no committed table still raises", http(429), "RAISED")
+
+# two servers: the second is asked only when the first does not serve the file, and nothing else is lost
+def two(name, first, second, expect, today="2026-12-26", have="2026-12-20", asks=2):
+    """first/second: the error each server raises, or None if it serves the file (value 9)."""
+    global ok
+    asked = []
+
+    def serve(y, tmp_, u, *a):
+        asked.append(u)
+        e = first if u.startswith("one") else second
+        if e:
+            raise e
+        return pd.DataFrame({"date": pd.date_range(f"{y}-01-01", today), "r": 9.0})
+    build.grid_year, old_today, build.TODAY = serve, build.TODAY, pd.Timestamp(today).date()
+    pd.DataFrame({"date": pd.date_range(end=have, periods=5), "r": 1.0}).to_csv(data / "t.csv", index=False)
+    build.STALE.clear()
+    build.FAIL.clear()
+    try:
+        df = build.grid_years("t", ("one{y}", "two{y}"), "v", {"r": None}, 0.0, 2020, None, None, tmp)
+        res = f"{df.date.max():%m-%d} {df.r.iloc[-1]:.0f} stale={len(build.STALE)}"
+    except Exception as e:  # noqa: BLE001
+        res = f"RAISED {getattr(e, 'code', type(e).__name__)}"
+    build.TODAY = old_today
+    good = res == expect and len(asked) == asks and not build.FAIL
+    ok &= good
+    print(("PASS" if good else "FAIL"), "two servers:", name, "->", res, f"({len(asked)} asked)")
+
+
+STALL = OSError("u: no progress at 0 of None bytes")
+two("the first serves", None, http(500), "12-26 9 stale=0", asks=1)
+two("the first stalls, the second serves", STALL, None, "12-26 9 stale=0")
+two("the first is 404, the second serves", http(404), None, "12-26 9 stale=0")
+two("neither serves: the table is kept", STALL, http(502), "12-20 1 stale=1")
+two("wrong bytes from the first are not passed over", OSError("u: server ignored Range (status 200)"), None,
+    "RAISED OSError", asks=1)
+two("wrong bytes from the second are raised", STALL, OSError("u: file kept changing during download"), "RAISED OSError")
+# early January: last year is fetched too
+two("5 January, 404 everywhere, table has days of the new year: kept", http(404), http(404), "01-03 1 stale=1",
+    today="2027-01-05", have="2027-01-03", asks=2)
+
+
+def new_year(second, expect, name):
+    """2026 is served and the 2027 file is 404 on the first server and `second` on the other."""
+    global ok
+
+    def serve(y, tmp_, u, *a):
+        if y == 2026:
+            return pd.DataFrame({"date": pd.date_range("2026-01-01", "2026-12-31"), "r": 9.0})
+        raise http(404) if u.startswith("one") else second
+    build.grid_year, old_today, build.TODAY = serve, build.TODAY, pd.Timestamp("2027-01-02").date()
+    pd.DataFrame({"date": pd.date_range(end="2026-12-30", periods=5), "r": 1.0}).to_csv(data / "t.csv", index=False)
+    build.STALE.clear()
+    df = build.grid_years("t", ("one{y}", "two{y}"), "v", {"r": None}, 0.0, 2020, None, None, tmp)
+    build.TODAY = old_today
+    res = f"{df.date.max():%Y-%m-%d} {df.r.iloc[-1]:.0f} stale={len(build.STALE)}"
+    good = res == expect
+    ok &= good
+    print(("PASS" if good else "FAIL"), "two servers:", name, "->", res)
+
+
+new_year(http(404), "2026-12-31 9 stale=0", "2 January, no new file anywhere: last year is finished")
+new_year(STALL, "2026-12-30 1 stale=1", "2 January, 404 and a stall: not taken as 'no file yet'")
+build.STALE.clear()
 
 # an unreachable source: the small-file path retries with longer waits, then raises an error that
 # build.py reports as transient (exit 75), unlike a 403 or wrong bytes
