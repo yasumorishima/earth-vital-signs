@@ -12,8 +12,8 @@
     "last_date": "2026-11-01"
   },
   "sst_daily": {
-    "rows": 16552,
-    "last_date": "2026-12-25"
+    "rows": 16553,
+    "last_date": "2026-12-26"
   },
   "air_temperature_daily": {
     "rows": 31771,
@@ -24,8 +24,8 @@
     "last_date": "2026-10-01"
   },
   "atmosphere_indices_daily": {
-    "rows": 28117,
-    "last_date": "2026-12-24"
+    "rows": 28118,
+    "last_date": "2026-12-25"
   },
   "climate_drivers_monthly": {
     "rows": 2075,
