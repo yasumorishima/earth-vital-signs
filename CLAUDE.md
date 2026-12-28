@@ -8,7 +8,7 @@ NOAA / NSIDC / Copernicus の気候指標を毎日 CSV にして `data/` にコ�
 - `scripts/kaggle_published.py`: Kaggle 最新版の版メモ `(commit <sha>)` とリポジトリを比べ、`behind=true|false` を出す。
 - `scripts/make_charts.py`: README の図を描く。today.png(各指標の最新値と同じ暦日での順位を平易な言葉で並べたカード)、spiral.gif(温度スパイラル)、tower.gif(週ごとの気温を 1 年 1 周で積んだ、回る 3D の塔)、race.gif、sea_ice_year.gif(今年の海氷を週ごとに描く)、気温・海氷・海面水温・CO2 の PNG。ワークフローの最後のステップが `charts` ブランチに1コミットで force push し、README は raw.githubusercontent.com の `charts/` を参照する(main の履歴に画像をためないため)。
 - `scripts/globe.py`: README の回る地球儀(globe.gif)。図の中でこれだけが通信する(NCEI の日別格子、直近 7 日分)。平年値は `scripts/sst_normal_1991_2020.npz`(`make_sst_normal.py` で一度だけ作った。3.5 GB 取るので再実行しない)。
-- `web/`: 手で回せる 3D ページ(地球儀 globe.html、気候の塔 tower.html、three.js r128 を同梱)。毎日のデータは `scripts/web_pages.py` が作る(tower.json、grid.png、globe.json)。README は JavaScript を動かせないので、絵からこのページへリンクする。
+- `web/`: 手で回せる 3D ページ(地球儀 globe.html、気候の塔 tower.html、three.js r128 を同梱)。毎日のデータは `scripts/web_pages.py` が作る(tower.json、grid.png、globe.json)。README は JavaScript を動かせないので、絵からこのページへリンクする。globe.html は日本語が最初で、右上で英語に切り替わる(選んだ言語はそのブラウザに残る。`?lang=en` でも開ける)。日本語の文は HTML の `data-t`、英語は `EN`、数字の入る文は `write()` の両方に書く。tower.html は英語だけ。
 - テスト(ネット不要、CI でも実行): `python scripts/test_get.py`、`python scripts/test_derived.py`、`python scripts/test_globe.py`(図の手順の直前。データの更新を止めないため)。
 - `scripts/make_*notebook.py` はノートブック生成用(一度だけ実行、成果物はコミット済み)。Kaggle 上のノートブックは 5 本(a first look、today's records、hottest year、El Nino、Climate in 3D)。一度送れば終わりで、再実行しない(2026-12-04 まではデータ公開のたびに再実行していた。a first look は 2026-12-02 に追加。`notebooks/` 直下の kernel-metadata.json がそれ)。`mutants_derived.py` はゲートの効き目検査(要ネット)。
 
@@ -209,6 +209,11 @@ Anthropic「Building strong safety evaluations」(2026-11-13)の教訓を、こ�
 
 ### 2026-12-26 年明けの図を先に確かめた
 - データを 2026-01-01・01-03・01-09 で切って全部の図とページのデータを作った。どれも最後まで描けた。塔の GIF だけ、年明けの数週間は「black line: 今年 so far」と書いてあるのに線が出なかったので、今年が 3 週分たまるまでは前の年の線と年を出すようにした。
+
+### 2026-12-28 地球儀のページを日本語が最初の画面にした
+- 持ち主が承認した画面案(スマホ・パソコン)に合わせて、`web/globe.html` の見出し・並び・部品を作り直した。見出しの「4分の3」、エルニーニョの順位、次に高かった年は `globe.json` から作る(1 割〜「ほとんど」、暖かい側・つめたい側、ラニーニャ、年またぎでも文が合う)。
+- 地球を塗るシェーダーと色の決まり、データは変えていない。地名は小さな札にし、重なるときは先に描いた札だけを出す。最初の向きは西経 145 度(エルニーニョを見張る海が正面)。
+- 案の「海の深さごとの熱を塔で見る」は、塔の中身(1940 年からの週ごとの気温・海面水温・海氷)と合わないので「1940年からの暖まり方を、3Dの塔で見る」にした。案の「地球儀の四角の中が…」は、ほかの海域を押すと四角が移るので使わない。
 
 ## 一時ファイルの置き方（2026-12-20）
 

@@ -26,7 +26,7 @@ Each ring is again one year, now stacked with 1940 at the bottom and this year o
 
 <p align="center"><a href="https://yasumorishima.github.io/earth-vital-signs/globe.html"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/globe.gif" alt="A turning globe showing where the sea surface is warmer (red) or colder (blue) than the 1991-2020 normal for the date" width="460"></a><br><b><a href="https://yasumorishima.github.io/earth-vital-signs/globe.html">▶ Turn the globe yourself</a></b></p>
 
-The latest week of ocean surface temperature, compared with the 1991-2020 average for the same time of year. Red water is warmer than normal, blue is colder. The box marks the stretch of the Pacific that forecasters watch for El Niño: during an El Niño it turns red, during its opposite, La Niña, blue. The newest two to three weeks can still be revised.
+The latest week of ocean surface temperature, compared with the 1991-2020 average for the same time of year. Red water is warmer than normal, blue is colder. The box marks the stretch of the Pacific that forecasters watch for El Niño: during an El Niño it turns red, during its opposite, La Niña, blue. The newest two to three weeks can still be revised. The page you can turn opens in Japanese; press **English** at its top right to switch.
 
 ### 3. Will this year be the hottest ever measured?
 
