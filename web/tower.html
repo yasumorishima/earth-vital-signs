@@ -1,87 +1,117 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<title>The climate as a tower you can turn</title>
-<meta name="description" content="Decades of climate as a 3D tower you can turn by hand: global temperature, sea surface and sea ice, week by week, updated daily.">
+<html lang="ja"><head><meta charset="utf-8">
+<title>気温と氷の塔</title>
+<meta name="description" content="1940年からの気温、海面の水温、海の氷を、1年1段で積んだ塔。手で回して見る。毎日更新。 Decades of climate as a 3D tower you can turn, updated daily (Japanese / English).">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{color-scheme:dark;--bg:#0b2424;--deep:#071919;--ink:#f3efe4;--soft:#a9c2bc;--line:#2c5150;--hot:#ff6a4d}
+:root{color-scheme:dark;--bg:#0b2424;--deep:#071919;--ink:#f3efe4;--soft:#a9c2bc;--line:#6f9a97;--hot:#ff8a6f}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px max(5vw,16px);color:var(--soft);font-size:15px}
+#lang{display:flex;flex:none;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+#lang button{border:0;border-radius:0;padding:0 13px;font-size:14px;background:none}#lang button:focus-visible{outline-offset:-4px}
 #stage{position:relative;background:radial-gradient(circle at 66% 45%,#17494a,var(--bg) 62%)}
-#view{position:relative;height:min(54svh,560px);touch-action:pan-y;cursor:grab}
+#pic{position:relative}#zoom{position:absolute;left:max(5vw,16px);bottom:12px;display:flex;gap:8px}#zoom button{width:48px;padding:0;font-size:20px}
+#view{position:relative;height:min(100vw,62svh,560px);touch-action:pan-y;cursor:grab}
 #view:active{cursor:grabbing}
 canvas{display:block;width:100%;height:100%}
 #labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #labels span{position:absolute;left:0;top:0;font-size:13px;line-height:1;white-space:nowrap;color:var(--soft);text-shadow:0 0 4px var(--deep),0 0 4px var(--deep);will-change:transform}
-#labels .ref{color:#fff;font-weight:500}
 #tip{position:absolute;left:0;top:0;padding:7px 11px;background:var(--ink);color:#102626;border-radius:4px;font-size:14px;line-height:1.4;pointer-events:none;white-space:nowrap}
-#panel{padding:24px max(5vw,16px) 0}
-h1{font-size:clamp(32px,3.7vw,46px);line-height:1.12;font-weight:900;margin:0 0 12px;text-wrap:balance;word-break:auto-phrase}
+#panel{padding:8px max(5vw,16px) 0}
+h1{font-size:clamp(27px,3.1vw,40px);line-height:1.35;font-weight:700;margin:0 0 12px;text-wrap:balance}h1 span{display:inline-block}
 p{margin:0;max-width:36em}
-#now{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;margin-top:14px}
-#now b{font-size:44px;line-height:1.1;font-weight:900;color:var(--hot);font-variant-numeric:tabular-nums}
-#ctl{padding:14px max(5vw,16px) 26px}#ctl .row{gap:7px}
+#now b{display:block;font-size:clamp(50px,5.4vw,70px);line-height:1.1;font-weight:700;color:var(--hot);font-variant-numeric:tabular-nums}
+#now b small{font-size:.5em;margin-left:.12em}
+#rank{font-weight:700;margin-top:6px}.soft{color:var(--soft);font-size:14px}
+#ctl{padding:6px max(5vw,16px) 12px}#white{font-size:15px}
+#sets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}
+#sets button{min-height:48px;padding:0 6px}
+#yl{display:flex;justify-content:space-between;align-items:baseline;font-size:15px}
+#ctl .row{flex-wrap:nowrap;gap:12px;margin:4px 0 14px}
+#play{background:var(--ink);color:#102626;border-color:var(--ink)}
+details{border-top:1px solid var(--line)}summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;font-size:15px;font-weight:700;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}summary::after{content:"";width:9px;height:9px;margin:0 5px 5px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}details[open] summary::after{transform:rotate(225deg);margin-bottom:-5px}
+#look{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:12px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
-button{font:inherit;font-size:15px;line-height:1;font-weight:500;min-height:44px;padding:0 13px;border:1px solid var(--line);border-radius:4px;background:var(--deep);color:var(--ink);cursor:pointer}
+button{font:inherit;font-size:15px;line-height:1.2;font-weight:700;min-height:44px;padding:0 14px;white-space:nowrap;border:1px solid var(--line);border-radius:6px;background:var(--deep);color:var(--ink);cursor:pointer}
 button:hover{border-color:var(--soft)}
 button[aria-pressed=true]{background:var(--ink);color:#102626;border-color:var(--ink)}
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 input[type=range]{flex:1 1 90px;height:44px;accent-color:var(--hot);margin:0}
-output{font-weight:900;font-size:22px;font-variant-numeric:tabular-nums;min-width:2.7em}
+output{font-weight:700;font-size:22px;font-variant-numeric:tabular-nums}
 #read{background:var(--deep);padding:clamp(28px,4vw,56px) max(5vw,16px)}
 #read>div{max-width:1240px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:28px 48px}
-h2{font-size:20px;line-height:1.3;margin:0 0 6px;font-weight:900}
+h2{font-size:18px;line-height:1.4;margin:0 0 6px;font-weight:700}
+#read p{color:var(--soft)}.links a{display:inline-flex;align-items:center;min-height:44px;margin-right:20px}
 #key{height:14px;border-radius:2px;margin:10px 0 4px}
 #ends{display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}
 a{color:var(--ink)}
 @media(min-width:1100px){
- #stage{min-height:max(700px,min(100vh,900px))}
- #view{position:absolute;inset:0;height:auto}
+ header{position:absolute;z-index:3;left:0;right:0;padding-top:14px}
+ #stage{min-height:max(740px,min(100vh,900px))}
+ #pic{position:absolute;inset:0}#view{height:100%}#zoom{left:auto;right:max(5vw,16px);bottom:24px;z-index:2}
  #panel,#ctl{position:relative;width:min(43%,540px);padding-right:0;pointer-events:none}
- #panel{padding-top:clamp(36px,7vh,76px)}
- #ctl>*{pointer-events:auto}
+ #panel{padding-top:92px}
+ #ctl{display:flex;flex-direction:column}#ctl>*{pointer-events:auto}#tell{order:1}
+ #sets{grid-template-columns:repeat(4,minmax(0,1fr));margin:22px 0}
+ details{border:0}summary{display:none}
 }
 </style></head><body>
+<header><b data-t="name">気温と氷の塔</b><div id="lang" role="group" aria-label="言語 / Language"><button type="button" lang="ja" data-lang="ja" aria-pressed="true">日本語</button><button type="button" lang="en" data-lang="en" aria-pressed="false">English</button></div></header>
 <main id="stage">
- <div id="panel"><h1 id="title">The world has warmed sharply since the 1970s</h1><p id="lead">Loading</p>
-  <div id="now"><b id="val"></b><span id="when"></span></div></div>
- <div id="view"><canvas id="c" aria-label="3D view of the climate data. Drag to turn"></canvas><div id="labels"></div><div id="tip" hidden></div></div>
+ <div id="panel"><h1 id="title"></h1><div id="now"><b id="val"></b><p id="rank">読み込んでいます</p><p id="when" class="soft"></p></div></div>
+ <div id="pic"><div id="view"><canvas id="c"></canvas><div id="labels"></div><div id="tip" hidden></div></div><div id="zoom"><button type="button" id="in">+</button><button type="button" id="out">−</button></div></div>
  <div id="ctl">
-  <div class="row" id="sets" role="group" aria-label="Data"></div>
-  <div class="row" role="group" aria-label="Shape and view"><button id="tower" aria-pressed="true">Tower</button><button id="land" aria-pressed="false">Landscape</button><button id="side">Side</button><button id="top">Top</button><button id="spin" aria-pressed="true">Spin</button><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
-  <div class="row"><button id="play">Build it up</button><input id="year" type="range" aria-label="Show years up to"><output id="yo" for="year"></output></div>
+  <div id="tell"><p id="white"></p><p class="soft" data-t="how">なぞると回ります。押すと、その週の値が出ます。</p></div>
+  <div id="sets" role="group" aria-label="記録 / Data"></div>
+  <div><div id="yl"><label for="year" data-t="upto">何年まで積むか</label><output id="yo" for="year"></output></div>
+  <div class="row"><button type="button" id="play"></button><input id="year" type="range"></div></div>
+  <details id="more"><summary data-t="more">見え方を変える</summary><div id="look"><button type="button" id="side" data-t="side">真横から</button><button type="button" id="top" data-t="top">真上から</button><button type="button" id="spin"></button><button type="button" id="land"></button></div></details>
  </div>
 </main>
 <section id="read"><div>
- <div><h2>How to read the shape</h2><p id="shape"></p></div>
- <div><h2>How to read the colours</h2><p id="colour"></p><div id="key"></div><div id="ends"><span id="lo"></span><span id="hi"></span></div></div>
- <div><h2>About the data</h2><p id="src"></p><p style="margin-top:8px">Each value is the mean of a week. Updated daily; the newest values are preliminary and can still change. <a href="https://www.kaggle.com/datasets/yasunorim/earth-vital-signs-daily">Daily data (Kaggle)</a></p><p style="margin-top:8px"><a href="globe.html">See the ocean's heat on a globe</a> · <a href="https://github.com/yasumorishima/earth-vital-signs">About this project</a></p></div>
+ <div><h2 data-t="h1">形の見方</h2><p id="shape"></p></div>
+ <div><h2 data-t="h2">色の見方</h2><p id="colour"></p><div id="key"></div><div id="ends"><span id="lo"></span><span id="hi"></span></div></div>
+ <div><h2 data-t="h3">データについて</h2><p><span id="src"></span><span data-t="src2">1週間ごとの平均で、毎日新しくなります。最新の値は速報で、あとで変わることがあります。</span></p><p class="links"><a href="globe.html" data-t="globe">海の熱の地球儀を見る</a><a href="https://www.kaggle.com/datasets/yasunorim/earth-vital-signs-daily" data-t="kaggle">毎日のデータ（Kaggle）</a><a href="https://github.com/yasumorishima/earth-vital-signs" data-t="about">このプロジェクトについて（英語）</a></p></div>
 </div></section>
 <script src="three.min.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i), calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const sgn=(v,d=2)=>(v<0?'−':'+')+Math.abs(v).toFixed(d);
-// r: value range mapped to radius/height. c: anomaly at the cold end, middle and warm end of the colours.
+// r: value range mapped to radius/height. c: anomaly at the cold end, middle and warm end of the colours. The words are [Japanese, English]; | is where a Japanese title may break.
 const SETS={
- air:{name:'Air temperature',title:'The world has warmed sharply since the 1970s',lead:'Average air temperature of the whole globe. ',unit:'°C',r:[-.4,2.2],c:[-.2,.8,2.2],sign:1,ref:1.5,refName:'+1.5 °C',
-  shape:'The further out, the warmer than before industry (1850-1900). The thin white ring is +1.5 °C. Days or a year above it do not break the Paris Agreement, which is about the average of some 20 years.',
-  colour:'Difference from 1850-1900: blue is small, red is large.',src:'ERA5 (Copernicus / ECMWF), since 1940.',rank:'warmest',base:'above 1850-1900'},
- sst:{name:'Sea surface',title:'The sea surface has warmed too',lead:'Sea surface temperature from 60°S to 60°N, compared with normal. ',unit:'°C',r:[-.6,.95],c:[-.5,.1,.8],sign:1,ref:0,refName:'normal',
-  shape:'The further out, the warmer than normal (the 1991-2020 average of the same day). The thin white ring is normal.',
-  colour:'Difference from normal: blue is colder, red is warmer.',src:'NOAA OISST v2.1, since September 1981.',rank:'warmest',base:'from normal'},
- n:{name:'Arctic ice',title:'Arctic sea ice has shrunk',lead:'Area of the northern seas with ice. It swells in winter and shrinks in summer. ',unit:'million km²',r:[0,17],c:[-2.4,0,2],sign:-1,ref:'clim',refName:'normal',ice:1,
-  shape:'The further out, the more ice: most around March, least around September. The thin white ring is normal (1991-2020).',
-  colour:'Difference from normal: red is less ice, blue is more.',src:'NSIDC Sea Ice Index, since October 1978. Gaps are weeks without observations.',rank:'lowest',base:'of sea ice'},
- s:{name:'Antarctic ice',title:'Antarctic sea ice dropped abruptly in the last decade',lead:'Area around Antarctica with sea ice. Its seasons are the reverse of the Arctic: it swells around September. ',unit:'million km²',r:[0,20.5],c:[-2.4,0,2],sign:-1,ref:'clim',refName:'normal',ice:1,
-  shape:'The further out, the more ice: most around September, least around February. The thin white ring is normal (1991-2020).',
-  colour:'Difference from normal: red is less ice, blue is more.',src:'NSIDC Sea Ice Index, since October 1978. Gaps are weeks without observations.',rank:'lowest',base:'of sea ice'}};
+ air:{name:['気温','Air temperature'],title:['1970年代から、|世界は急に|暖かくなった','The world has warmed sharply since the 1970s'],r:[-.4,2.2],c:[-.2,.8,2.2],sign:1,ref:1.5,refName:['+1.5℃','+1.5 °C'],
+  where:['の、地球全体の平均',', average of the whole globe'],base:['産業革命の前（1850〜1900年）との差。','Difference from 1850-1900. '],
+  shape:['外にふくらむほど、暖かい年です。+1.5℃を1日や1年こえただけで、パリ協定の目標が破れたことにはなりません（およそ20年の平均で見る約束です）。','The further out, the warmer than before industry (1850-1900). Days or a year above +1.5 °C do not break the Paris Agreement, which is about the average of some 20 years.'],
+  colour:['1850〜1900年との差です。青は差が小さい、赤は差が大きい。','Difference from 1850-1900: blue is small, red is large.'],src:['ERA5（Copernicus / ECMWF）。1940年から。','ERA5 (Copernicus / ECMWF), since 1940. '],rank:['暖かい','warmest']},
+ sst:{name:['海面の水温','Sea surface'],title:['海の表面も、|暖かくなった','The sea surface has warmed too'],r:[-.6,.95],c:[-.5,.1,.8],sign:1,ref:0,refName:['平年','normal'],
+  where:['の、北緯60度から南緯60度の海',', oceans from 60°S to 60°N'],base:['平年との差。','Difference from normal. '],
+  shape:['外にふくらむほど、平年より暖かい年です。平年は、1991〜2020年の同じ日の平均。','The further out, the warmer than normal (the 1991-2020 average of the same day).'],
+  colour:['平年との差です。青は平年よりつめたい、赤は暖かい。','Difference from normal: blue is colder, red is warmer.'],src:['NOAA OISST v2.1。1981年9月から。','NOAA OISST v2.1, since September 1981. '],rank:['暖かい','warmest']},
+ n:{name:['北極の氷','Arctic ice'],title:['北極の海の氷は、|減ってきた','Arctic sea ice has shrunk'],r:[0,17],c:[-2.4,0,2],sign:-1,ref:'clim',refName:['平年','normal'],ice:1,
+  where:['の、氷のある海の広さ',', area of the northern seas with ice'],base:['',''],
+  shape:['外にふくらむほど、氷が広い。3月ごろに最も広く、9月ごろに最も狭くなります。平年は1991〜2020年の平均。','The further out, the more ice: most around March, least around September. Normal is 1991-2020.'],
+  colour:['平年との差です。赤は氷が少ない、青は多い。','Difference from normal: red is less ice, blue is more.'],src:['NSIDC Sea Ice Index。1978年10月から。空いている所は、観測のない週です。','NSIDC Sea Ice Index, since October 1978. Gaps are weeks without observations. '],rank:['狭い','lowest']},
+ s:{name:['南極の氷','Antarctic ice'],title:['南極の海の氷は、|この10年で|急に減った','Antarctic sea ice dropped abruptly in the last decade'],r:[0,20.5],c:[-2.4,0,2],sign:-1,ref:'clim',refName:['平年','normal'],ice:1,
+  where:['の、氷のある海の広さ',', area around Antarctica with sea ice'],base:['',''],
+  shape:['外にふくらむほど、氷が広い。北極と逆で、9月ごろに最も広く、2月ごろに最も狭くなります。平年は1991〜2020年の平均。','The further out, the more ice: the reverse of the Arctic, most around September, least around February. Normal is 1991-2020.'],
+  colour:['平年との差です。赤は氷が少ない、青は多い。','Difference from normal: red is less ice, blue is more.'],src:['NSIDC Sea Ice Index。1978年10月から。空いている所は、観測のない週です。','NSIDC Sea Ice Index, since October 1978. Gaps are weeks without observations. '],rank:['狭い','lowest']}};
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+// the Japanese words are the ones in the page itself; the choice of language is shared with globe.html
+const JA={},EN={name:'Climate tower',how:'Drag to turn. Tap to read the value of a week.',upto:'Show years up to',more:'Change the view',side:'From the side',top:'From above',h1:'How to read the shape',h2:'How to read the colours',h3:'About the data',src2:'Each value is the mean of a week. Updated daily; the newest values are preliminary and can still change.',globe:"See the ocean's heat on a globe",kaggle:'Daily data (Kaggle)',about:'About this project'};
+document.querySelectorAll('[data-t]').forEach(e=>JA[e.dataset.t]=e.innerHTML);
+let lang='ja';try{lang=localStorage.getItem('lang')||lang}catch{}lang=new URLSearchParams(location.search).get('lang')||lang;if(lang!=='en')lang='ja';
+const ja=()=>lang==='ja',t=a=>a[ja()?0:1];
+// area: 11.9 (million km²) is 1,190万km² in Japanese
+const area=v=>ja()?Math.round(v*100).toLocaleString('en-US'):v.toFixed(2),AU=()=>ja()?'万km²':' million km²',TU=()=>ja()?'℃':' °C';
+const less=a=>ja()?`平年より${area(Math.abs(a))}万km²${a<0?'狭い':'広い'}`:`${sgn(a)} from normal`;
 const RAMP=['#1f6fb5','#74bfd0','#f4ecd4','#f58b5b','#d41f3a'].map(h=>new THREE.Color(h));
 const ramp=t=>{t=Math.min(.9999,Math.max(0,t))*4;const i=t|0;return RAMP[i].clone().lerp(RAMP[i+1],t-i)};
 const tone=(s,a)=>{const[l,m,h]=s.c;let t=a<m?.5*(a-l)/(m-l):.5+.5*(a-m)/(h-m);return ramp(s.sign>0?t:1-t)};
 const W=52, H=2.7;
-let D={}, S, K, mode=0, morph=0, spin=!calm, playing=0, gl, scene, cam, mesh, lines, tube, ref, tags=[], hover=null;
+let D=null, S, K, mode=0, morph=0, spin=!calm, playing=0, gl, scene, cam, mesh, lines, tube, ref, tags=[], hover=null;
 let az=.6, el=.32, dist=1, goal=null, dirty=true, half=1;
 
 // Position of (year index i, week w, value v) in both shapes, blended by morph m
@@ -126,33 +156,46 @@ function shape(){
  ref.geometry.dispose();ref.geometry=new THREE.BufferGeometry().setFromPoints(rp);
  dirty=true;
 }
+// every word that depends on the language, the record, the year on the slider or the shape
 function words(){
- $('lead').textContent=S.lead+(mode?'Newer years are nearer to you; each runs from January on the left to December on the right.':'One turn is one year, and newer years are stacked on top.');
- $('shape').textContent='The thick white line is the year on the slider. '+(mode?S.shape.replace('The further out','The higher').replaceAll('white ring','white line'):S.shape);
+ document.documentElement.lang=lang;document.title=ja()?'気温と氷の塔':'The climate as a tower you can turn';
+ for(const e of document.querySelectorAll('[data-t]'))e.innerHTML=(ja()?JA:EN)[e.dataset.t];
+ for(const b of $('lang').children)b.setAttribute('aria-pressed',b.dataset.lang===lang);
+ for(const b of $('sets').children)b.textContent=t(SETS[b.dataset.k].name);
+ $('in').setAttribute('aria-label',ja()?'近づく':'Zoom in');$('out').setAttribute('aria-label',ja()?'離れる':'Zoom out');
+ $('c').setAttribute('aria-label',ja()?'記録を1年1段で積んだ立体の絵。なぞると回せます':'3D view of the climate data. Drag to turn');
+ $('land').textContent=ja()?(mode?'塔の形にもどす':'山なみの形で見る'):(mode?'Back to the tower':'Show as a landscape');
+ $('spin').textContent=ja()?(spin?'回転を止める':'回す'):(spin?'Stop turning':'Spin');
+ $('play').textContent=ja()?(playing?'止める':'最初から積む'):(playing?'Stop':'Build it up');
+ const L=D[K].last,[y,m,d]=L.date.split('-').map(Number);
+ $('title').innerHTML=t(S.title).split('|').map(x=>`<span>${x}</span>`).join('');
+ $('val').innerHTML=S.ice?`${area(L.v)}<small>${AU()}</small>`:`${sgn(L.v)}<small>${TU()}</small>`;
+ $('rank').textContent=t(S.base)+(L.rank?ja()?`この日としては、${L.of}年で${L.rank===1?(S.ice?'最も':'いちばん'):L.rank+'番目に'}${t(S.rank)}。`:`${L.rank===1?'The':'The '+nth(L.rank)} ${t(S.rank)} of ${L.of} years for that date.`:'');
+ $('when').textContent=(ja()?`${y}年${m}月${d}日`:`${d} ${MON[m-1]} ${y}`)+t(S.where);
+ $('shape').textContent=ja()?(mode?'手前ほど新しい年で、左が1月、右が12月です。':'1段が1年、ひと回りが1月から12月。新しい年ほど上です。')+(mode?t(S.shape).replace('外にふくらむほど','高い所ほど'):t(S.shape))
+  :(mode?'Newer years are nearer to you; each runs from January on the left to December on the right. ':'One turn is one year, and newer years are stacked on top. ')+(mode?t(S.shape).replace('The further out','The higher'):t(S.shape));
+ $('colour').textContent=t(S.colour);$('src').textContent=t(S.src);
+ const[l,,h]=S.c,e=S.sign>0?[l,h]:[h,l],end=v=>S.ice?ja()?`${area(Math.abs(v))}万km² ${v<0?'少ない':'多い'}`:sgn(v,1)+AU():sgn(v,1)+TU();
+ $('lo').textContent=end(e[0]);$('hi').textContent=end(e[1]);year();
 }
+function year(){const y=$('year').value;$('yo').textContent=y+(ja()?'年':'');$('white').textContent=ja()?`太い白い線が${y}年、細い白い線が${t(S.refName)}。`:`The thick white line is ${y}, the thin one is ${t(S.refName)}.`}
 const refAt=w=>S.ref==='clim'?D[K].clim[w%W]:S.ref;
 
 function tagsFor(){
  const box=$('labels');box.replaceChildren();tags=[];
- const add=(t,f,c)=>{const e=document.createElement('span');e.textContent=t;if(c)e.className=c;box.append(e);tags.push({e,f})};
+ const add=(x,f)=>{const e=document.createElement('span');e.textContent=x;box.append(e);tags.push({e,f})};
  const Y=D[K].Y, n=Y.length, hi=S.r[1]+(S.r[1]-S.r[0])*.13, lo=S.r[0], sel=()=>+$('year').value-Y[0];
- for(const m of [1,3,5,7,9,11])add(MON[m-1],v=>{const w=Math.round((m-1)/12*W)+2,i=sel();if(morph>.5){pos(i,w,Math.min(val(i,w)??refAt(w),refAt(w)),morph,v);v.z+=.2;v.y-=.14}else pos(i,w,hi,morph,v)});
+ // a month in front of or behind the tower would be written over it
+ for(const m of [1,3,5,7,9,11])add(ja()?m+'月':MON[m-1],v=>{const w=Math.round((m-1)/12*W)+2,i=sel();if(morph<=.5&&el<1.1&&Math.abs(Math.sin(w/W*2*Math.PI+az))<.55)return false;if(morph>.5){pos(i,w,Math.min(val(i,w)??refAt(w),refAt(w)),morph,v);v.z+=.2;v.y-=.14}else{pos(i,w,hi,morph,v);v.y+=.08}});
  for(const y of Y)if(y%(n>60?20:10)===0)add(String(y),v=>{const i=y-Y[0];if(y>+$('year').value)return false;
   if(morph>.5){pos(i,0,val(i,0)??refAt(0),morph,v);v.x-=.26;return true}
   v.set(Math.cos(az)*1.62,(i/n-.5)*H,-Math.sin(az)*1.62);return el<1.1});
- add(S.refName,v=>{pos(sel(),W*.3,refAt(16),morph,v);v.y+=.09},'ref');
 }
 function setup(k){
- K=k;S=SETS[k];const d=D[k], L=d.last, first=d.Y[0], last=d.Y[d.Y.length-1];
+ K=k;S=SETS[k];const d=D[k], first=d.Y[0], last=d.Y[d.Y.length-1];
  $('year').min=first+1;$('year').max=last;// a new year is drawn once it has 3 weeks
- const show=d.V[d.V.length-1].filter(v=>v!=null).length>2?last:last-1;$('year').value=show;$('yo').value=show;stop();
- $('title').textContent=S.title;words();
- $('val').textContent=(S.ice?L.v.toFixed(2):sgn(L.v))+' '+S.unit;
- const[y,m,dd]=L.date.split('-').map(Number);
- $('when').textContent=`${S.base} on ${dd} ${MON[m-1]} ${y}`+(L.rank?`, ${L.rank===1?'the':'the '+nth(L.rank)} ${S.rank} of ${L.of} years for that date`:'');
- $('colour').textContent=S.colour;$('src').textContent=S.src;
- const[l,mid,h]=S.c;$('key').style.background='linear-gradient(90deg,'+RAMP.map(c=>'#'+c.getHexString()).join()+')';
- const e=S.sign>0?[l,h]:[h,l];$('lo').textContent=sgn(e[0],1)+' '+S.unit;$('hi').textContent=sgn(e[1],1)+' '+S.unit;
+ const show=d.V[d.V.length-1].filter(v=>v!=null).length>2?last:last-1;$('year').value=show;playing=0;words();
+ $('key').style.background='linear-gradient(90deg,'+RAMP.map(c=>'#'+c.getHexString()).join()+')';
  for(const b of $('sets').children)b.setAttribute('aria-pressed',b.dataset.k===k);
  hover=null;$('tip').hidden=true;build();tagsFor();shape();
 }
@@ -161,14 +204,14 @@ function size(){
  gl.setPixelRatio(Math.min(devicePixelRatio,2));gl.setSize(w,h,false);cam.aspect=w/h;
  const wide=innerWidth>=1100;
  if(wide)cam.setViewOffset(w,h,-w*.2,0,w,h);else cam.clearViewOffset();
- cam.userData.fit=Math.max(6.9,(wide?6.1/.62:6.4)/cam.aspect);cam.updateProjectionMatrix();dirty=true;
+ cam.userData.fit=Math.max(6.9,(wide?6.1/.62:6.7)/cam.aspect);cam.updateProjectionMatrix();dirty=true;
 }
 function render(){
  const r=cam.userData.fit*dist*(1+.3*morph);cam.position.set(Math.sin(az)*Math.cos(el)*r,Math.sin(el)*r,Math.cos(az)*Math.cos(el)*r);
  cam.lookAt(0,0,0);cam.updateMatrixWorld();gl.render(scene,cam);
  const w=$('view').clientWidth,h=$('view').clientHeight;
  for(const t of tags){const ok=t.f(P)!==false;const far=P.distanceTo(cam.position)-r;P.project(cam);
-  t.e.style.opacity=ok?(far>.6&&!t.e.className?.7:1):0;t.e.style.transform=`translate(${(P.x+1)*w/2}px,${(1-P.y)*h/2}px) translate(-50%,-50%)`}
+  t.e.style.opacity=ok?(far>.6?.7:1):0;t.e.style.transform=`translate(${(P.x+1)*w/2}px,${(1-P.y)*h/2}px) translate(-50%,-50%)`}
  if(hover){pos(hover[0],hover[1],val(...hover),morph,P).project(cam);const tip=$('tip'),x=(P.x+1)*w/2,y=(1-P.y)*h/2;
   tip.style.transform=`translate(${Math.max(8,Math.min(w-tip.offsetWidth-8,x+12))}px,${Math.max(8,y-tip.offsetHeight-12)}px)`}
 }
@@ -178,12 +221,12 @@ function tick(t){
  if(morph!==mode){const s=calm?1:dt*1.3;morph=mode>morph?Math.min(mode,morph+s):Math.max(mode,morph-s);const keep=morph;morph=keep*keep*(3-2*keep);shape();morph=keep;}
  if(goal){const s=calm?1:1-Math.exp(-dt*7);az+=(goal[0]-az)*s;el+=(goal[1]-el)*s;if(Math.abs(goal[1]-el)+Math.abs(goal[0]-az)<.002)goal=null;dirty=true}
  if(spin&&!goal&&!hover){az+=dt*.18;dirty=true}
- if(playing){playing+=dt*(D[K].Y.length/9);const y=Math.min(+$('year').max,Math.floor(playing));if(y!==+$('year').value){$('year').value=y;$('yo').value=y;shape()}if(y>=+$('year').max)stop()}
+ if(playing){playing+=dt*(D[K].Y.length/9);const y=Math.min(+$('year').max,Math.floor(playing));if(y!==+$('year').value){$('year').value=y;year();shape()}if(y>=+$('year').max)stop()}
  if(dirty){dirty=false;render()}
  requestAnimationFrame(tick);
 }
-function stop(){playing=0;$('play').textContent='Build it up'}
-function setSpin(v){spin=v;$('spin').setAttribute('aria-pressed',v)}
+function stop(){if(playing){playing=0;words()}}
+function setSpin(v){if(spin!==v){spin=v;words()}}
 function face(a,e){setSpin(false);const k=Math.round((az-a)/(2*Math.PI));goal=[a+k*2*Math.PI,e]}
 function pick(ev){
  const b=$('view').getBoundingClientRect(),mx=ev.clientX-b.left,my=ev.clientY-b.top,w=b.width,h=b.height,n=+$('year').value-D[K].Y[0];
@@ -192,19 +235,22 @@ function pick(ev){
   const d=Math.hypot((P.x+1)*w/2-mx,(1-P.y)*h/2-my);if(d<16){const s=d+far*30;if(s<bs){bs=s;best=[i,k]}}}
  hover=best;$('tip').hidden=!best;
  if(best){const[i,k]=best,y=D[K].Y[i],d=new Date(y,0,1+k*7),v=val(i,k),a=ano(i,k);
-  $('tip').textContent=`Week from ${d.getDate()} ${MON[d.getMonth()]} ${y}: ${S.ice?v.toFixed(2)+' '+S.unit+' ('+sgn(a)+' from normal)':sgn(v)+' '+S.unit}`}
+  $('tip').textContent=(ja()?`${y}年${d.getMonth()+1}月${d.getDate()}日からの週：`:`Week from ${d.getDate()} ${MON[d.getMonth()]} ${y}: `)+(S.ice?`${area(v)}${AU()}${ja()?`（${less(a)}）`:` (${less(a)})`}`:sgn(v)+TU())}
  dirty=true;
 }
 function bind(){
- for(const k in SETS){const b=document.createElement('button');b.textContent=SETS[k].name;b.dataset.k=k;b.id='set-'+k;b.onclick=()=>setup(k);$('sets').append(b)}
- const go=m=>{mode=m;words();$('tower').setAttribute('aria-pressed',!m);$('land').setAttribute('aria-pressed',!!m);face(m?.4:.6,m?.62:.32)};
- $('tower').onclick=()=>go(0);$('land').onclick=()=>go(1);
+ for(const k in SETS){const b=document.createElement('button');b.type='button';b.dataset.k=k;b.id='set-'+k;b.onclick=()=>setup(k);$('sets').append(b)}
+ const go=m=>{mode=m;words();face(m?.4:.6,m?.62:.32)};
+ $('land').onclick=()=>go(mode?0:1);
+ $('lang').onclick=e=>{const l=e.target.dataset.lang;if(!l)return;lang=l;try{localStorage.setItem('lang',l)}catch{}words();tagsFor();hover=null;$('tip').hidden=true;dirty=true};
+ // the wide layout has room for the view buttons, so they are not folded away
+ const mq=matchMedia('(min-width:1100px)'),fold=()=>{$('more').open=mq.matches};fold();mq.addEventListener?.('change',fold);
  $('side').onclick=()=>face(mode?0:.6,.06);$('top').onclick=()=>face(0,1.5);
  $('spin').onclick=()=>{goal=null;setSpin(!spin)};
  const zoom=f=>{dist=Math.min(1.6,Math.max(.45,dist*f));dirty=true};
  $('in').onclick=()=>zoom(.85);$('out').onclick=()=>zoom(1/.85);
- $('year').oninput=()=>{stop();$('yo').value=$('year').value;hover=null;$('tip').hidden=true;shape()};
- $('play').onclick=()=>{if(playing)return stop();const y=+$('year').value;playing=y>=+$('year').max?+$('year').min:y;$('play').textContent='Stop'};
+ $('year').oninput=()=>{stop();year();hover=null;$('tip').hidden=true;shape()};
+ $('play').onclick=()=>{if(playing)return stop();const y=+$('year').value;playing=y>=+$('year').max?+$('year').min:y;words()};
  const v=$('view'),pts=new Map();let moved=0,gap=0;
  v.onpointerdown=e=>{pts.set(e.pointerId,e);moved=0;gap=0;goal=null;try{v.setPointerCapture(e.pointerId)}catch{}};
  v.onpointermove=e=>{
@@ -225,8 +271,8 @@ async function start(){
  for(const k of ['n','s']){const d=D[k];d.clim=[...Array(W)].map((_,w)=>{let t=0,c=0;d.Y.forEach((y,i)=>{if(y>=1991&&y<=2020&&d.V[i][w]!=null){t+=d.V[i][w];c++}});return t/c})}
  gl=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,alpha:true});scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(32,1,.1,60);
  scene.add(new THREE.AmbientLight(0xffffff,.72));const sun=new THREE.DirectionalLight(0xffffff,.42);sun.position.set(2,3,2);cam.add(sun);scene.add(cam);
- bind();size();setSpin(spin);setup('air');requestAnimationFrame(tick);
+ bind();size();setup('air');requestAnimationFrame(tick);
 }
-start().catch(e=>{console.error(e);$('lead').textContent='The 3D view could not be shown. Please try a browser with WebGL.'});
+start().catch(e=>{console.error(e);$('rank').textContent=ja()?'立体の絵を表示できませんでした。WebGL の使えるブラウザで開いてください。':'The 3D view could not be shown. Please try a browser with WebGL.'});
 }
 </script></body></html>

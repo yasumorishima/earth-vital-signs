@@ -20,7 +20,7 @@ The same temperatures in 3D, week by week:
 
 <p align="center"><a href="https://yasumorishima.github.io/earth-vital-signs/tower.html"><img src="https://raw.githubusercontent.com/yasumorishima/earth-vital-signs/charts/tower.gif" alt="A turning 3D tower of weekly global temperature since 1940, one ring per year, narrow and blue at the bottom, wide and red at the top" width="420"></a><br><b><a href="https://yasumorishima.github.io/earth-vital-signs/tower.html">▶ Turn the tower yourself</a></b></p>
 
-Each ring is again one year, now stacked with 1940 at the bottom and this year on top. The wider and redder the ring, the warmer the week. The black line is this year so far, with a gap for the weeks still to come; the dashed ring is **+1.5 °C**.
+Each ring is again one year, now stacked with 1940 at the bottom and this year on top. The wider and redder the ring, the warmer the week. The black line is this year so far, with a gap for the weeks still to come; the dashed ring is **+1.5 °C**. The page you can turn opens in Japanese; press **English** at its top right to switch.
 
 ### 2. Where the ocean is warmer than normal
 
