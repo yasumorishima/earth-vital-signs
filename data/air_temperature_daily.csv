@@ -31772,4 +31772,5 @@ date,global_2t,global_2t_clim_1991_2020,global_2t_anom_1991_2020,status,global_r
 2026-12-25,13.479,12.543,0.936,final,2,False,1.88,True,False,1.5844,1.5854,2,False
 2026-12-26,13.573,12.533,1.04,final,1,True,1.985,True,False,1.5859,1.5865,2,False
 2026-12-27,13.63,12.523,1.107,final,1,True,2.0529,True,True,1.5874,1.5878,2,False
-2026-12-28,13.628,12.514,1.114,preliminary,1,True,2.0609,True,True,1.5888,1.5891,2,False
+2026-12-28,13.633,12.514,1.119,final,1,True,2.0659,True,True,1.5888,1.5891,2,False
+2026-12-29,13.653,12.505,1.148,preliminary,1,True,2.0958,True,True,1.5902,1.5905,2,False
