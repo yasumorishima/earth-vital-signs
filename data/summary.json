@@ -16,16 +16,16 @@
     "last_date": "2026-12-29"
   },
   "air_temperature_daily": {
-    "rows": 31775,
-    "last_date": "2026-12-29"
+    "rows": 31776,
+    "last_date": "2026-12-30"
   },
   "enso_monthly": {
     "rows": 922,
     "last_date": "2026-10-01"
   },
   "atmosphere_indices_daily": {
-    "rows": 28122,
-    "last_date": "2026-12-29"
+    "rows": 28123,
+    "last_date": "2026-12-30"
   },
   "climate_drivers_monthly": {
     "rows": 2075,
@@ -35,5 +35,7 @@
     "rows": 924,
     "last_date": "2026-12-01"
   },
-  "stale_sources": []
+  "stale_sources": [
+    "sst_daily: https://psl.noaa.gov/thredds/fileServer/Datasets/noaa.oisst.v2.highres/sst.day.mean.2027.nc kept refusing (no progress); keeping the committed table (last date 2026-12-29)"
+  ]
 }
