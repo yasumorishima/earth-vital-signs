@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>海の熱の地球儀</title>
+<meta name="description" content="海面の水温が平年よりどれだけ暖かいか、つめたいかを、手で回せる地球儀で見る。毎日更新。 The ocean's heat on a globe you can turn, updated daily (Japanese / English).">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#14181b;--sub:#50585e;--line:#d8dadb;--edge:#767d82;--track:#eceeee;--red:#a3122f;--blue:#2f6fa8}
+@media(prefers-color-scheme:dark){:root{--bg:#101417;--ink:#f1eee8;--sub:#b4babd;--line:#353c41;--edge:#7b858b;--track:#2a3035;--red:#f08a6c;--blue:#7fb8de}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+a{color:var(--blue)}a:hover{color:var(--ink)}
+button{font:inherit;color:inherit;background:none;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+header,main{max-width:1280px;margin:auto;padding:0 20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;padding-bottom:20px}
+header b{font-size:15px}
+header nav{display:flex;align-items:center;gap:24px}
+header nav a{display:none;font-size:15px;white-space:nowrap}
+#lang{display:flex;flex:none;border:1px solid var(--edge);border-radius:6px;overflow:hidden}
+#lang button{min-height:44px;border:0;padding:0 14px;font-size:14px;white-space:nowrap}
+#lang button:focus-visible{outline-offset:-4px}
+[aria-pressed=true]{background:var(--ink)!important;color:var(--bg)!important;font-weight:700}
+main{padding-bottom:40px}
+h1{margin:0;font-size:30px;line-height:1.35;font-weight:700;text-wrap:balance}
+h1 em{font-style:normal;color:var(--red)}
+h2{margin:0;font-size:20px;line-height:1.45;font-weight:700;text-wrap:balance}
+:lang(ja) h1,:lang(ja) h2{word-break:keep-all;overflow-wrap:anywhere;word-break:auto-phrase}
+p{margin:0}.sub{color:var(--sub);font-size:13px;line-height:1.7}
+#lead{margin:12px 0 18px}
+#globe{display:flex;flex-direction:column}
+#stage{position:relative;aspect-ratio:1;width:100%;max-width:min(100%,520px,82vh);margin:0 auto}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}#gl{border-radius:50%}
+#top{touch-action:pan-y;cursor:grab}#top:active{cursor:grabbing}
+#read{text-align:center;font-size:14px;line-height:1.7;min-height:24px;color:var(--sub);margin:10px 0 12px}#read.on{color:var(--ink);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.row button{min-height:44px;border:1px solid var(--edge);border-radius:6px;padding:0 14px;font-size:15px;font-weight:500;white-space:nowrap}
+.row button:hover{border-color:var(--ink)}
+.key{margin-top:20px;font-size:13px;color:var(--sub)}
+.key i{display:block;height:12px;border-radius:2px;background:linear-gradient(90deg,#123f7c,#5fa3cf,#efe9dc,#e98a5e,#a3122f);border:1px solid var(--line)}
+.key div{display:flex;justify-content:space-between;gap:8px;margin-top:4px}.key p{margin-top:8px;line-height:1.6}
+section{margin-top:36px}#globe,#head{margin-top:0}
+#bars{margin:10px 0 8px}
+#bars button{display:block;width:100%;border:0;border-radius:4px;padding:5px 0 9px;text-align:left;font-size:15px;line-height:1.5}
+#bars button:hover span{text-decoration:underline;text-underline-offset:3px}
+#bars u{display:flex;justify-content:space-between;gap:12px;margin-bottom:5px;text-decoration:none}
+#bars b{white-space:nowrap;font-variant-numeric:tabular-nums}
+#bars i{display:block;height:12px;background:var(--track);border-radius:2px}#bars s{display:block;height:12px;background:var(--red);border-radius:2px}#bars s.cold{background:var(--blue)}
+#nino p{margin-top:10px}
+#more{margin:28px 0}#more a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+#note{margin:0}#note p+p{margin-top:8px}
+#note .links a{display:inline-flex;align-items:center;min-height:44px;margin-right:20px}
+@media(min-width:900px){
+ body{font-size:17px;line-height:1.75}
+ header,main{padding-left:clamp(24px,4.4vw,56px);padding-right:clamp(24px,4.4vw,56px)}
+ header{padding-top:18px;padding-bottom:28px}header b{font-size:17px}header nav a{display:inline-flex;align-items:center;min-height:44px}#more{display:none}
+ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(640px,55%));grid-template-rows:auto auto auto 1fr;column-gap:clamp(32px,5vw,64px);align-items:start;padding-bottom:48px}
+ main>*{grid-column:1}#globe{grid-column:2;grid-row:1/5}
+ h1{font-size:clamp(32px,3.6vw,46px);line-height:1.3}
+ #lead{margin:16px 0 28px;max-width:30em}
+ #stage{max-width:min(100%,620px,82vh)}
+ #globe .row{margin:18px 0 8px}#read{order:1;margin:0 0 14px}.key{order:2;width:100%;max-width:460px;margin:0 auto}
+ section{margin-top:0}#where{max-width:460px;margin-bottom:28px}#where h2{font-size:22px}
+ #bars button{font-size:16px}
+ #nino{margin-bottom:24px}#nino p{margin-top:8px;max-width:30em}
+ #note{max-width:520px}
+}
+</style></head><body>
+<header><b data-t="name">海の熱の地球儀</b><nav aria-label="ページと言語"><a href="tower.html" data-t="tower">1940年からの暖まり方を、3Dの塔で見る</a><div id="lang" role="group" aria-label="言語 / Language"><button type="button" lang="ja" data-lang="ja" aria-pressed="true">日本語</button><button type="button" lang="en" data-lang="en" aria-pressed="false">English</button></div></nav></header>
+<main>
+<section id="head"><h1 id="title" data-t="title">海は平年より、<br>どれだけ暖かい？</h1><p id="lead" data-t="lead">海面の水温を、1991年から2020年までの同じ時期の平均と比べます。</p></section>
+<section id="globe"><div id="stage"><canvas id="gl"></canvas><canvas id="top" tabindex="0" role="img" aria-label="海面の水温が平年よりどれだけ高いか低いかを色で塗った地球儀。矢印キーで回せます"></canvas></div>
+<p id="read" aria-live="polite">読み込んでいます</p>
+<div class="row"><button type="button" data-view data-go="-145,6,1" data-r="2" aria-pressed="true" data-t="pacific">太平洋</button><button type="button" data-view data-go="138,36,1.9" aria-pressed="false" data-t="japan">日本</button><button type="button" data-view data-go="0,88,1" aria-pressed="false" data-t="arctic">北極</button><button type="button" data-view data-go="0,-88,1" aria-pressed="false" data-t="antarctic">南極</button><button type="button" id="spin" aria-pressed="false" data-t="spin">回す</button><button type="button" id="in" data-t="in">近づく</button><button type="button" id="out" data-t="out">離れる</button></div>
+<div class="key"><i></i><div><span data-t="cold">5℃以上つめたい</span><span data-t="normal">平年なみ</span><span data-t="warm">5℃以上暖かい</span></div><p data-t="key">灰色は陸、白は海の氷です。</p><p data-t="how">スマホで上下になぞると、ページが動きます。2本の指で広げるか、Ctrlキーを押しながらホイールを回しても近づけます。矢印キーでも回せます。</p></div>
+</section>
+<section id="where"><h2 data-t="where">どこが、どれだけ暖かい？</h2><div id="bars"></div><p class="sub" data-t="press">海の名前を押すと、地球儀がそこへ回ります。</p></section>
+<section id="nino"><h2 id="nino-h"></h2><p id="nino-p"></p></section>
+<p id="more"><a href="tower.html" data-t="tower">1940年からの暖まり方を、3Dの塔で見る</a></p>
+<section id="note" class="sub"><p><span id="when"></span><span data-t="note">平年は、1991年から2020年までの同じ時期の平均。世界の海ぜんたいは、北緯60度から南緯60度まで。新しい2〜3週間の値は速報で、あとで変わることがあります。毎日更新。データはアメリカ海洋大気庁（NOAA）の OISST v2.1。</span></p>
+<p data-t="note2">棒の数字は<a href="https://www.kaggle.com/datasets/yasunorim/earth-vital-signs-daily">公開データ</a>と同じものです。地球儀の色は平年値をなめらかにして塗っているので、棒の数字と0.1℃ほど違うことがあります。±5℃を超えた所は、端の色のままです。海の氷の下の値は推定です。</p>
+<p class="links"><a href="https://github.com/yasumorishima/earth-vital-signs" data-t="about">このプロジェクトについて（英語）</a></p></section>
+</main>
+<script>{
+const $=i=>document.getElementById(i),W=1440,H=720,D=Math.PI/180,gc=$('gl'),tc=$('top'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let R=[],DATA=null,lang='ja',line=null;const sg=(v,d=1)=>(v<0?'−':'+')+Math.abs(v).toFixed(d);
+// name in Japanese and English, column, the view that shows it (longitude, latitude, zoom), its box (W, E, S, N)
+const AREAS=[['ペルー沖','Off Peru','nino12_0_10s_90w_80w',-85,-5,1.7,-90,-80,-10,0],['赤道太平洋の東側','Eastern equatorial Pacific','nino3_5n_5s_150w_90w',-120,0,1.3,-150,-90,-5,5],['エルニーニョを見張る海','El Niño watch area',"nino34_5n_5s_170w_120w",-145,0,1.3,-170,-120,-5,5],['熱帯の海ぜんたい','Tropical oceans','tropics_20s_20n',-160,0,1],['北大西洋','North Atlantic','north_atlantic_0_60n_0_80w',-40,30,1.2,-80,0,0,60],['世界の海ぜんたい','All oceans','world_60s_60n',-150,10,1]];
+const day=t=>new Date(t+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+const deg=v=>Math.abs(v).toFixed(1),jaDay=(t,y)=>{const[a,b,c]=t.split('-').map(Number);return(y?a+'年':'')+b+'月'+c+'日'};
+// the share of the ocean that is warmer than normal, as the nearest everyday fraction; the exact share stands below the title
+const SHARE=[[.1,'1割','A tenth'],[.2,'2割','A fifth'],[.25,'4分の1','A quarter'],[.3,'3割','Three tenths'],[1/3,'3分の1','A third'],[.4,'4割','Two fifths'],[.5,'半分','Half'],[.6,'6割','Three fifths'],[2/3,'3分の2','Two thirds'],[.7,'7割','Seven tenths'],[.75,'4分の3','Three quarters'],[.8,'8割','Four fifths'],[.9,'9割','Nine tenths'],[1,'ほとんど','Almost all']];
+// the Japanese words are the ones in the page itself
+const JA={},EN={name:'Ocean heat globe',tower:'See 80 years of warming as a 3D tower',pacific:'Pacific',japan:'Japan',arctic:'Arctic',antarctic:'Antarctic',spin:'Spin',in:'Zoom in',out:'Zoom out',
+ title:'How much warmer is the ocean than normal?',lead:'Ocean surface temperature, compared with the 1991-2020 average for the same time of year.',
+ cold:'−5 °C or less',normal:'normal',warm:'+5 °C or more',key:'Grey is land, white is sea ice.',how:'On a phone, moving your finger up and down scrolls the page. Two fingers, or Ctrl and the mouse wheel, also zoom, and the arrow keys turn the globe.',
+ where:'Where is it warmer, and by how much?',press:'Press a region to turn the globe to it.',
+ note:'Normal is the 1991-2020 average for the same time of year. “All oceans” means 60°S to 60°N. The newest two to three weeks are preliminary and can still change. Updated daily. Data: NOAA OISST v2.1.',
+ note2:'The bars are the numbers of the <a href="https://www.kaggle.com/datasets/yasunorim/earth-vital-signs-daily">open dataset</a>. The colours use a smoothed normal, so they can differ from the bars by about 0.1 °C. Differences beyond ±5 °C get the end colour. Values under sea ice are estimates.',about:'About this project'};
+document.querySelectorAll('[data-t]').forEach(e=>JA[e.dataset.t]=e.innerHTML);
+const ja=()=>lang==='ja',name=r=>r[ja()?0:1],unit=v=>sg(v)+(ja()?'℃':' °C');
+const HINT=()=>ja()?'横になぞると回ります。海を押すと、その場所の値が出ます。':'Drag sideways to turn the globe. Tap the sea to read its value.';
+function show(f,on){line=f;$('read').textContent=f();$('read').classList.toggle('on',!!on)}
+function fill(d){DATA=d;R=AREAS.map(([a,b,k,...r])=>[a,b,d.regions[k],...r]);reg=R[2];write()}
+function write(){
+ document.documentElement.lang=lang;for(const e of document.querySelectorAll('[data-t]'))e.innerHTML=(ja()?JA:EN)[e.dataset.t];
+ document.title=ja()?'海の熱の地球儀':"The ocean's heat on a globe you can turn";
+ tc.setAttribute('aria-label',ja()?'海面の水温が平年よりどれだけ高いか低いかを色で塗った地球儀。矢印キーで回せます':'Globe coloured by how much warmer or colder than normal the ocean surface is. Turn it with the arrow keys');
+ for(const b of $('lang').children)b.setAttribute('aria-pressed',b.dataset.lang===lang);
+ if(line)$('read').textContent=line();dirty=true;const d=DATA;if(!d)return;
+ const top=Math.max(1,...R.map(r=>Math.abs(r[2]))),share=SHARE.reduce((a,b)=>Math.abs(b[0]-d.warmer)<Math.abs(a[0]-d.warmer)?b:a),pc=Math.round(d.warmer*100);
+ $('bars').innerHTML=R.map((r,i)=>`<button type="button" data-r="${i}" data-go="${r[3]},${r[4]},${r[5]}"><u><span>${name(r)}</span><b>${unit(r[2])}</b></u><i><s class="${r[2]<0?'cold':''}" style="width:${Math.abs(r[2])/top*100}%"></s></i></button>`).join('');
+ const v=R[2][2],n=Math.max(...R.map(r=>Math.abs(r[2]))),band=Math.abs(v)>=1&&R.slice(0,3).some(r=>Math.abs(r[2])===n);// the equator stands out only then
+ const top1=d.rank===1,back=d.of+1-d.rank,warm=d.rank<=back,k=warm?d.rank:back,[ty,tv]=d.top,gap=(+v.toFixed(1)-+tv.toFixed(1)).toFixed(1);
+ if(ja()){
+  $('title').innerHTML=`海の<em>${share[1]}</em>が、<br>平年より暖かい。`;
+  $('lead').textContent=`この1週間（${jaDay(d.from)}〜${jaDay(d.to)}）、海の面積の${pc}%が平年を上回りました。`+(band?`いちばん目立つのは、赤道に沿った太平洋の${v>0?'赤':'青'}い帯です。`:'赤は平年より暖かい海、青はつめたい海です。');
+  $('nino-h').textContent=`エルニーニョを見張る海は、この時期として${d.of}年で${k===1?(warm?'最高':'最低'):k+'番目に'+(warm?'高い':'低い')}`;
+  $('nino-p').textContent='太平洋のまん中、赤道に沿った海で、エルニーニョが起きているかを見る所です（「太平洋」を押すと、四角で囲んで出ます）。エルニーニョのときは赤く、反対のラニーニャのときは青くなります。'
+   +(+deg(v)?`いまは平年より${deg(v)}℃${v<0?'低く':'高く'}、`:'いまは平年と同じくらいで、')+(top1?`次に高かった${ty}年の${tv<0?'−':''}${deg(tv)}℃を${+gap>0?gap+'℃':'わずかに'}上回っています。`:`最も高かったのは${ty}年の${unit(tv)}です。`);
+  $('when').textContent=`${jaDay(d.from,1)}から${jaDay(d.to,d.to.slice(0,4)!==d.from.slice(0,4))}までの、海面の水温の平均です。`}
+ else{
+  $('title').innerHTML=`<em>${share[2]}</em> of the ocean is warmer than normal.`;
+  $('lead').textContent=`In the week from ${day(d.from)} to ${day(d.to)}, ${pc}% of the ocean's area was warmer than normal. `+(band?`What stands out most is the ${v>0?'red':'blue'} band along the equator in the Pacific.`:'Red water is warmer than normal, blue is colder.');
+  $('nino-h').textContent=`The El Niño watch area is the ${k===1?'':nth(k)+' '}${warm?'warmest':'coldest'} of ${d.of} years for these days`;
+  $('nino-p').textContent=`It is the stretch of the equatorial Pacific that forecasters follow (press “Pacific” to see it boxed): red during El Niño, blue during its opposite, La Niña. It is now ${sg(v)} °C from normal; `+(top1?`the next highest was ${sg(tv)} °C in ${ty}.`:`the highest was ${sg(tv)} °C in ${ty}.`);
+  $('when').textContent=`Ocean surface temperature averaged over ${day(d.from)} to ${day(d.to)}. `}}
+$('lang').onclick=e=>{const l=e.target.dataset.lang;if(!l)return;lang=l;try{localStorage.setItem('lang',l)}catch{}write()};
+let lon=-145,lat=6,zoom=1,px=null,mark=null,spin=false,fly=0,dirty=true,S=0,reg=null;
+const VS='attribute vec2 a;varying vec2 p;void main(){p=a;gl_Position=vec4(a,0.,1.);}';
+const FS=`precision highp float;varying vec2 p;uniform sampler2D t;uniform vec2 c;uniform float z,e;
+vec3 ramp(float x){vec3 a=vec3(.071,.247,.486),b=vec3(.373,.639,.812),m=vec3(.937,.914,.863),d=vec3(.914,.541,.369),f=vec3(.639,.071,.184);
+ x=clamp(x/2.5,-2.,2.);return x<-1.?mix(a,b,x+2.):x<0.?mix(b,m,x+1.):x<1.?mix(m,d,x):mix(d,f,x-1.);}
+void main(){vec2 q=p/z;float r=length(q);if(r>1.){gl_FragColor=vec4(0.);return;}
+ float k=sqrt(1.-r*r),s=sin(c.y),o=cos(c.y);vec3 v=vec3(q.x,q.y*o+k*s,k*o-q.y*s);
+ float la=asin(clamp(v.y,-1.,1.)),lo=c.x+atan(v.x,v.z);vec2 u=vec2(fract(lo/6.2831853),.5-la/3.14159265);
+ vec3 g=texture2D(t,u).rgb;vec3 col=ramp(g.r*24.-12.);
+ float w=.09/z;float ice=smoothstep(.15-w,.15+w,g.b);col=mix(col,vec3(1.),ice*.95);col=mix(col,vec3(.3,.4,.46),(1.-smoothstep(0.,w,abs(g.b-.15)))*.55);
+ col=mix(col,vec3(.43,.45,.46),smoothstep(.4,.6,g.g));
+ vec2 h=abs(fract(vec2(lo,la)/.5235988-.5)-.5)*.5235988;h.x*=cos(la);float gr=smoothstep(e*1.2,0.,min(cos(la)>.26?h.x:1.,h.y)/max(k,.15));col=mix(col,vec3(.1),gr*.16);
+ col*=.7+.3*pow(k,.45);float A=smoothstep(1.,1.-2.*e,r);gl_FragColor=vec4(col*A,A);}`;
+const g=gc.getContext('webgl',{alpha:true,antialias:false,preserveDrawingBuffer:true});let U,ok=false;
+function setup(){const P=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,FS]]){const h=g.createShader(t);g.shaderSource(h,s);g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))console.error(g.getShaderInfoLog(h));g.attachShader(P,h)}
+ g.linkProgram(P);g.useProgram(P);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);const a=g.getAttribLocation(P,'a');g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
+ g.bindTexture(g.TEXTURE_2D,g.createTexture());g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL,g.NONE);
+ g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,img);for(const[k,v]of[[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,k,v);
+ U={c:g.getUniformLocation(P,'c'),z:g.getUniformLocation(P,'z'),e:g.getUniformLocation(P,'e')};ok=true;dirty=true}
+// a phone may take the graphics away from a page in the background
+gc.addEventListener('webglcontextlost',e=>{e.preventDefault();ok=false});gc.addEventListener('webglcontextrestored',()=>{if(px)setup()});
+const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);px=x.getImageData(0,0,W,H).data;
+ if(!g){show(()=>ja()?'このブラウザでは3Dを表示できません（WebGLが使えません）':'This browser cannot show 3D (WebGL is off)',1);return}
+ setup();show(HINT)};
+
+const lost=()=>show(()=>ja()?'最新の地図を読み込めませんでした。時間をおいて開き直してください。':'The latest map could not be loaded. Please try again later.',1);img.onerror=lost;
+show(()=>ja()?'読み込んでいます':'Loading');
+try{lang=localStorage.getItem('lang')||lang}catch{}lang=new URLSearchParams(location.search).get('lang')||lang;if(lang!=='en')lang='ja';if(!ja())write();
+fetch('globe.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{fill(d);img.src='grid.png?'+d.to}).catch(lost);
+function size(){S=Math.round($('stage').clientWidth*Math.min(devicePixelRatio||1,2));for(const c of[gc,tc])c.width=c.height=S;dirty=true}
+const ro=new ResizeObserver(size);ro.observe($('stage'));
+function proj(lo,la){const a=(lo-lon)*D,b=la*D,s=Math.sin(lat*D),o=Math.cos(lat*D),x=Math.cos(b)*Math.sin(a),y=Math.sin(b),z=Math.cos(b)*Math.cos(a);return[(1+x*zoom)*S/2,(1-(y*o-z*s)*zoom)*S/2,y*s+z*o]}
+function unproj(X,Y){const x=(X*2-1)/zoom,y=(1-Y*2)/zoom,r=x*x+y*y;if(r>=1)return null;const k=Math.sqrt(1-r),s=Math.sin(lat*D),o=Math.cos(lat*D);return[((lon+Math.atan2(x,k*o-y*s)/D+540)%360+360)%360-180,Math.asin(Math.max(-1,Math.min(1,y*o+k*s)))/D]}
+const names=[['日本','Japan',138,37],['ハワイ','Hawaii',-157,21],['南アメリカ','South America',-60,-12],['北アメリカ','North America',-100,42],['オーストラリア','Australia',134,-25],['アフリカ','Africa',20,5],['ヨーロッパ','Europe',15,50],['インド','India',78,22],['南極大陸','Antarctica',60,-80],['グリーンランド','Greenland',-41,73]];
+function over(){const x=tc.getContext('2d'),f=S/tc.clientWidth,C=S/2;x.clearRect(0,0,S,S);x.lineJoin='round';
+ const box=[];if(reg){const[,,,,,,w,e,b,n]=reg;for(let l=w;l<=e;l+=2)box.push([l,n]);for(let k=n;k>=b;k-=2)box.push([e,k]);for(let l=e;l>=w;l-=2)box.push([l,b]);for(let k=b;k<=n;k+=2)box.push([w,k])}
+ x.save();x.beginPath();x.arc(C,C,C,0,7);x.clip();x.beginPath();let pen=false;for(const[a,b]of box){const q=proj(a,b);if(q[2]>.08){pen?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]);pen=true}else pen=false}
+ x.lineWidth=2*f;x.strokeStyle='#111';x.stroke();x.restore();
+ // names on small plates, kept inside the picture; the first one drawn wins where two would overlap
+ const px=Math.max(12,Math.min(15,tc.clientWidth*.0242))*f,h=px*1.3+6*f,r=4*f,put=[];x.font=`500 ${px}px ${getComputedStyle(document.body).fontFamily}`;x.textAlign='center';x.textBaseline='middle';
+ for(const[n,a,b,c]of[...(reg?[[name(reg)+' '+unit(reg[2]),(reg[6]+reg[7])/2,reg[8]-4,1]]:[]),...names.map(n=>[n[ja()?0:1],n[2],n[3]])]){const q=proj(a,b);if(q[2]<.02||Math.hypot(q[0]-C,q[1]-C)>C)continue;
+  const w=x.measureText(n).width/2+8*f,X=Math.max(w,Math.min(S-w,q[0])),Y=Math.max(h/2,Math.min(S-h/2,q[1]));if(put.some(p=>Math.abs(p[0]-X)<p[2]+w&&Math.abs(p[1]-Y)<h))continue;put.push([X,Y,w]);
+  x.globalAlpha=Math.min(1,(q[2]-.02)*25);x.fillStyle=c?(reg[2]<0?'#245a8c':'#a3122f'):'rgba(20,24,27,.78)';x.beginPath();x.moveTo(X-w+r,Y-h/2);x.arcTo(X+w,Y-h/2,X+w,Y+h/2,r);x.arcTo(X+w,Y+h/2,X-w,Y+h/2,r);x.arcTo(X-w,Y+h/2,X-w,Y-h/2,r);x.arcTo(X-w,Y-h/2,X+w,Y-h/2,r);x.fill();
+  x.fillStyle='#fff';x.fillText(n,X,Y)}x.globalAlpha=1;
+ if(mark){const q=proj(...mark);if(q[2]>0&&Math.hypot(q[0]-C,q[1]-C)<C){x.beginPath();x.arc(q[0],q[1],6*f,0,7);x.lineWidth=4*f;x.strokeStyle='#fff';x.stroke();x.lineWidth=2*f;x.strokeStyle='#111';x.stroke()}}}
+function say(){if(!px||!mark)return;const[a,b]=mark,i=Math.min(H-1,Math.floor((90-b)*4)),j=Math.floor(((a+360)%360)*4)%W,o=(i*W+j)*4;
+ const v=px[o]/255*24-12,ice=Math.round(px[o+2]/2.55),A=Math.abs(a).toFixed(0),B=Math.abs(b).toFixed(0),flat=Math.abs(v)<.1;
+ show(()=>ja()?`${b<0?'南緯':'北緯'}${B}度・${a<0?'西経':'東経'}${A}度：`+(px[o+1]>127?'陸です':px[o+2]>=38?`海の氷（${ice}%をおおう）`:flat?'平年なみ':`平年より${deg(v)}℃${v<0?'つめたい':'暖かい'}`)
+  :`${B}°${b<0?'S':'N'} ${A}°${a<0?'W':'E'}: `+(px[o+1]>127?'land':px[o+2]>=38?`sea ice, ${ice}% covered`:flat?'about normal':`${sg(v)} °C from normal`),1)}
+let t0=0;
+function frame(t){const dt=Math.min(50,t-t0);t0=t;if(spin&&!ptr.size){lon=((lon-.0072*dt+540)%360+360)%360-180;dirty=true}
+ if(fly){const k=Math.min(1,(t-fly.t)/900),s=k*k*(3-2*k);lon=fly.a[0]+fly.d[0]*s;lat=fly.a[1]+fly.d[1]*s;zoom=fly.a[2]+fly.d[2]*s;dirty=true;if(k===1)fly=0}
+ if(dirty&&ok&&S){dirty=false;g.viewport(0,0,S,S);g.uniform2f(U.c,lon*D,lat*D);g.uniform1f(U.z,zoom);g.uniform1f(U.e,2/S/zoom);g.drawArrays(g.TRIANGLES,0,3);over()}requestAnimationFrame(frame)}
+function go(a,b,z){setSpin(false);const d=((a-lon+540)%360+360)%360-180;if(still){lon=a;lat=b;zoom=z;dirty=true}else fly={t:performance.now(),a:[lon,lat,zoom],d:[d,b-lat,z-zoom]}}
+function setSpin(v){spin=v;$('spin').setAttribute('aria-pressed',v);if(v)view(null)}
+// which of the four views is on; none once the globe has been turned away from it
+function view(b){for(const e of document.querySelectorAll('[data-view]'))e.setAttribute('aria-pressed',e===b)}
+const setZ=z=>{fly=0;zoom=Math.max(1,Math.min(6,z));dirty=true},turn=(dx,dy)=>{lon-=dx;lat=Math.max(-89,Math.min(89,lat+dy));dirty=true;view(null)};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;go(...b.dataset.go.split(',').map(Number));mark=null;view(b);const q=R[b.dataset.r];reg=q&&q.length>6?q:null;
+ q?show(()=>ja()?`${name(q)}の平均：平年より${unit(q[2])}`:`${name(q)}, average: ${unit(q[2])} from normal`,1):show(HINT);
+ const k=$('stage').getBoundingClientRect();if(k.top<0||k.bottom>innerHeight)$('stage').scrollIntoView({block:'center',behavior:still?'auto':'smooth'})});
+$('spin').onclick=()=>setSpin(!spin);$('in').onclick=()=>setZ(zoom*1.35);$('out').onclick=()=>setZ(zoom/1.35);
+const ptr=new Map();let moved=0,gap=0;
+const dist=()=>{const[a,b]=[...ptr.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+tc.addEventListener('pointerdown',e=>{tc.setPointerCapture(e.pointerId);if(!ptr.size)moved=0;ptr.set(e.pointerId,[e.clientX,e.clientY]);fly=0;if(ptr.size===2)gap=dist()});
+tc.addEventListener('pointermove',e=>{const o=ptr.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+ if(ptr.size===2){const n=dist();setZ(zoom*n/gap);gap=n;moved=99}else{const k=115/tc.clientWidth/zoom;turn(dx*k,dy*k)}});
+const end=e=>{if(ptr.delete(e.pointerId)&&!ptr.size&&moved<6&&e.type==='pointerup'){const r=tc.getBoundingClientRect(),m=unproj((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);if(m){mark=m;say();dirty=true}}};
+tc.addEventListener('pointerup',end);tc.addEventListener('pointercancel',end);
+tc.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();setZ(zoom*Math.exp(-e.deltaY/200))},{passive:false});
+tc.addEventListener('keydown',e=>{const k={ArrowLeft:[8,0],ArrowRight:[-8,0],ArrowUp:[0,8],ArrowDown:[0,-8]}[e.key];if(k){e.preventDefault();turn(...k)}});
+if(document.fonts)document.fonts.ready.then(()=>dirty=true);
+requestAnimationFrame(frame);
+}</script></body></html>
