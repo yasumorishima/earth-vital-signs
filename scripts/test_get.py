@@ -226,27 +226,34 @@ two("5 January, 404 everywhere, table has days of the new year: kept", http(404)
     today="2027-01-05", have="2027-01-03", asks=2)
 
 
-def new_year(second, expect, name):
-    """2026 is served and the 2027 file is 404 on the first server and `second` on the other."""
+def new_year(second, expect, name, today="2027-01-02", last_year=None, have="2026-12-30"):
+    """2026 is served (or raises `last_year`), 2027 is 404 on the first server and `second` on the other."""
     global ok
 
     def serve(y, tmp_, u, *a):
         if y == 2026:
+            if last_year:
+                raise last_year
             return pd.DataFrame({"date": pd.date_range("2026-01-01", "2026-12-31"), "r": 9.0})
         raise http(404) if u.startswith("one") else second
-    build.grid_year, old_today, build.TODAY = serve, build.TODAY, pd.Timestamp("2027-01-02").date()
-    pd.DataFrame({"date": pd.date_range(end="2026-12-30", periods=5), "r": 1.0}).to_csv(data / "t.csv", index=False)
+    build.grid_year, old_today, build.TODAY = serve, build.TODAY, pd.Timestamp(today).date()
+    pd.DataFrame({"date": pd.date_range(end=have, periods=5), "r": 1.0}).to_csv(data / "t.csv", index=False)
     build.STALE.clear()
+    build.FAIL.clear()
     df = build.grid_years("t", ("one{y}", "two{y}"), "v", {"r": None}, 0.0, 2020, None, None, tmp)
     build.TODAY = old_today
-    res = f"{df.date.max():%Y-%m-%d} {df.r.iloc[-1]:.0f} stale={len(build.STALE)}"
+    res = f"{df.date.max():%Y-%m-%d} {df.r.iloc[-1]:.0f} stale={len(build.STALE)}" + " gate-failed" * bool(build.FAIL)
+    build.FAIL.clear()
     good = res == expect
     ok &= good
     print(("PASS" if good else "FAIL"), "two servers:", name, "->", res)
 
 
 new_year(http(404), "2026-12-31 9 stale=0", "2 January, no new file anywhere: last year is finished")
-new_year(STALL, "2026-12-30 1 stale=1", "2 January, 404 and a stall: not taken as 'no file yet'")
+new_year(STALL, "2026-12-31 9 stale=1", "2 January, 404 and a stall (run #285): last year's new days are used, with a warning")
+new_year(STALL, "2026-12-31 9 stale=1 gate-failed", "20 January, still no new file: fails the 14-day gate", today="2027-01-20")
+new_year(STALL, "2026-12-30 1 stale=1", "2 January, last year's file refused too: kept as committed", last_year=STALL)
+new_year(STALL, "2027-01-02 1 stale=1", "3 January, table has days of the new year: kept, none dropped", today="2027-01-03", have="2027-01-02")
 build.STALE.clear()
 
 # an unreachable source: the small-file path retries with longer waits, then raises an error that
