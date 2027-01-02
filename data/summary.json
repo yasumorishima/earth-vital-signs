@@ -1,7 +1,7 @@
 {
   "sea_ice_extent_daily": {
-    "rows": 47844,
-    "last_date": "2026-12-31"
+    "rows": 47847,
+    "last_date": "2027-01-01"
   },
   "co2_daily_mauna_loa": {
     "rows": 16071,
@@ -12,20 +12,20 @@
     "last_date": "2026-11-01"
   },
   "sst_daily": {
-    "rows": 16556,
-    "last_date": "2026-12-29"
+    "rows": 16558,
+    "last_date": "2026-12-31"
   },
   "air_temperature_daily": {
-    "rows": 31776,
-    "last_date": "2026-12-30"
+    "rows": 31777,
+    "last_date": "2026-12-31"
   },
   "enso_monthly": {
     "rows": 922,
     "last_date": "2026-10-01"
   },
   "atmosphere_indices_daily": {
-    "rows": 28123,
-    "last_date": "2026-12-30"
+    "rows": 28124,
+    "last_date": "2026-12-31"
   },
   "climate_drivers_monthly": {
     "rows": 2075,
@@ -36,6 +36,6 @@
     "last_date": "2026-12-01"
   },
   "stale_sources": [
-    "sst_daily: https://psl.noaa.gov/thredds/fileServer/Datasets/noaa.oisst.v2.highres/sst.day.mean.2027.nc kept refusing (no progress); keeping the committed table (last date 2026-12-29)"
+    "sst_daily: https://psl.noaa.gov/thredds/fileServer/Datasets/noaa.oisst.v2.highres/sst.day.mean.2027.nc kept refusing (no progress); the table ends with last year's file (last date 2026-12-31)"
   ]
 }
