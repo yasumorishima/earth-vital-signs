@@ -499,6 +499,16 @@ def grid_years(name: str, urls: tuple, var: str, regions: dict, offset: float, f
             gone = isinstance(e, urllib.error.HTTPError) and e.code == 404
             if not (backfill_from or years_only) and (_refused(e) or gone) and len(old):
                 why = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else "no progress"
+                # Last year was just fetched and the table has no day of this year to lose, so last
+                # year's days are used whatever the new file's answer was. On 2027-01-01 one server
+                # answered 404 and the other 504, and 30-31 December were fetched and thrown away.
+                if y == TODAY.year and parts and not (pd.to_datetime(old.date).dt.year == y).any():
+                    last = parts[-1].date.max().date()
+                    fresh(False, f"{name}: {urls[0].format(y=y)} kept refusing ({why}); "
+                                 f"the table ends with last year's file (last date {last})")
+                    gate(lag_days(last) <= KEPT_LIMIT_DAYS,
+                         f"{name}: last year's file ends {last}, within {KEPT_LIMIT_DAYS} days")
+                    continue
                 last = pd.Timestamp(old.date.max()).date()
                 fresh(False, f"{name}: {urls[0].format(y=y)} kept refusing ({why}); "
                              f"keeping the committed table (last date {last})")
